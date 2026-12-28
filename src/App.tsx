@@ -1,4 +1,4 @@
-import { Drawer } from "@mantine/core";
+import { Button, Drawer, Group, Modal, Text } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -20,7 +20,14 @@ import {
 import { findSetById } from "./data/legoCatalog.ts";
 import { PRESET_LAYOUTS } from "./data/presets.ts";
 import { autoArrangeSets } from "./engine/autoLayout.ts";
-import { evaluateSetInCubby, isCubbySlotOccupied } from "./engine/fit.ts";
+import {
+  evaluateSetInCubby,
+  findNearestNonOverlappingX,
+  findOpenXForNewUnit,
+  isCubbySlotOccupied,
+  remapUnitAfterRotation,
+  trySmartRotateUnit,
+} from "./engine/fit.ts";
 import type {
   CubbyInsertType,
   KallaxFinishId,
@@ -69,6 +76,7 @@ export function App() {
   const [draggingSetId, setDraggingSetId] = useState<string | null>(null);
   const [showShoppingModal, setShowShoppingModal] = useState(false);
   const [customSetModalMode, setCustomSetModalMode] = useState<"single" | "csv" | null>(null);
+  const [pendingDeleteUnitId, setPendingDeleteUnitId] = useState<string | null>(null);
   // Narrow screens: canvas first, catalog and inspector as drawers over it.
   const isNarrow = useMediaQuery("(max-width: 840px)", false, { getInitialValueInEffect: false });
   const [catalogOpen, setCatalogOpen] = useState(false);
@@ -88,6 +96,15 @@ export function App() {
 
   const notify = useCallback((msg: string) => {
     notifications.show({ message: msg, autoClose: 2400, withCloseButton: false });
+  }, []);
+
+  const notifyWarn = useCallback((msg: string) => {
+    notifications.show({
+      message: msg,
+      color: "orange",
+      autoClose: 4500,
+      withCloseButton: true,
+    });
   }, []);
 
   // Persist automatically to localStorage
@@ -118,6 +135,35 @@ export function App() {
     });
   }, [state]);
 
+  const undoRef = useRef(handleUndo);
+  useEffect(() => {
+    undoRef.current = handleUndo;
+  }, [handleUndo]);
+
+  const notifyWithUndo = useCallback((msg: string) => {
+    const id = `undo-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    notifications.show({
+      id,
+      autoClose: 5000,
+      withCloseButton: false,
+      message: (
+        <Group justify="space-between" gap="xs" wrap="nowrap">
+          <Text size="sm">{msg}</Text>
+          <Button
+            size="compact-xs"
+            variant="light"
+            onClick={() => {
+              undoRef.current();
+              notifications.hide(id);
+            }}
+          >
+            Undo
+          </Button>
+        </Group>
+      ),
+    });
+  }, []);
+
   const handleRedo = useCallback(() => {
     setFuture((f) => {
       if (f.length === 0) return f;
@@ -127,6 +173,131 @@ export function App() {
       return f.slice(1);
     });
   }, [state]);
+
+  const executeDeleteUnit = useCallback(
+    (unitId: string) => {
+      const unit = state.units.find((u) => u.id === unitId);
+      const name = unit ? KALLAX_MODELS[unit.modelId].name : "Kallax unit";
+      commit((prev) => ({
+        ...prev,
+        units: prev.units.filter((u) => u.id !== unitId),
+        placedSets: prev.placedSets.filter((p) => p.target.unitId !== unitId),
+        activePresetId: null,
+      }));
+      setSelection({ kind: "none" });
+      setInspectorOpen(false);
+      setPendingDeleteUnitId(null);
+      notifyWithUndo(`Removed ${name}`);
+    },
+    [state.units, commit, notifyWithUndo],
+  );
+
+  const requestDeleteUnit = useCallback(
+    (unitId: string) => {
+      const hostedCount = state.placedSets.filter((p) => p.target.unitId === unitId).length;
+      if (hostedCount > 0) {
+        setPendingDeleteUnitId(unitId);
+        return;
+      }
+      executeDeleteUnit(unitId);
+    },
+    [state.placedSets, executeDeleteUnit],
+  );
+
+  const handleRotateUnit = useCallback(
+    (unitId: string) => {
+      const unit = state.units.find((u) => u.id === unitId);
+      if (!unit) return;
+      const model = KALLAX_MODELS[unit.modelId];
+      const result = trySmartRotateUnit(unit, state.units, state.wall);
+      if (!result.ok) {
+        notifyWarn(result.reason);
+        return;
+      }
+
+      const nextRotated = !unit.rotated;
+      commit((prev) => {
+        const current = prev.units.find((u) => u.id === unitId);
+        if (!current) return prev;
+        const { cubbies, placedSets } = remapUnitAfterRotation(
+          current,
+          prev.placedSets,
+          (setId) => findSetById(setId, prev.customSets)?.dims.width ?? 20,
+        );
+        return {
+          ...prev,
+          units: prev.units.map((u) =>
+            u.id === unitId
+              ? {
+                  ...u,
+                  rotated: nextRotated,
+                  xCm: result.xCm,
+                  yCm: result.yCm,
+                  cubbies,
+                }
+              : u,
+          ),
+          placedSets,
+          activePresetId: null,
+        };
+      });
+
+      setSelection((prevSel) =>
+        prevSel.kind === "cubby" && prevSel.unitId === unitId
+          ? { kind: "cubby", unitId, row: prevSel.col, col: prevSel.row }
+          : prevSel,
+      );
+
+      notify(
+        result.nudged
+          ? `Rotated ${model.name} ${nextRotated ? "horizontal" : "vertical"} (nudged flush to fit)`
+          : `Rotated ${model.name} ${nextRotated ? "horizontal" : "vertical"}`,
+      );
+    },
+    [state.units, state.wall, commit, notify, notifyWarn],
+  );
+
+  const handleToggleUnitBase = useCallback(
+    (unitId: string) => {
+      const unit = state.units.find((u) => u.id === unitId);
+      if (!unit) return;
+      const model = KALLAX_MODELS[unit.modelId];
+      if (!model.canUseUnderframe) return;
+
+      const addingBase = unit.mountMode !== "underframe";
+      const nextMountMode: MountMode = addingBase ? "underframe" : "floor";
+      const nextY = addingBase ? state.wall.baseboardHeightCm + 18 : state.wall.baseboardHeightCm;
+
+      commit((prev) => ({
+        ...prev,
+        units: prev.units.map((u) =>
+          u.id === unitId ? { ...u, mountMode: nextMountMode, yCm: nextY } : u,
+        ),
+        activePresetId: null,
+      }));
+      notify(
+        addingBase
+          ? `Added underframe base (+18 cm) to ${model.name}`
+          : `Removed underframe base from ${model.name}`,
+      );
+    },
+    [state.units, state.wall.baseboardHeightCm, commit, notify],
+  );
+
+  const handleRemovePlacedSet = useCallback(
+    (setId: string) => {
+      const set = findSetById(setId, state.customSets);
+      commit((prev) => ({
+        ...prev,
+        placedSets: prev.placedSets.filter((p) => p.setId !== setId),
+        activePresetId: null,
+      }));
+      setSelection({ kind: "none" });
+      setInspectorOpen(false);
+      notifyWithUndo(set ? `Removed ${set.name} to Lego tray` : "Returned set to Lego tray");
+    },
+    [state.customSets, commit, notifyWithUndo],
+  );
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -146,30 +317,34 @@ export function App() {
         setSelection({ kind: "none" });
         setShowShoppingModal(false);
         setCustomSetModalMode(null);
+        setPendingDeleteUnitId(null);
+      } else if (
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        e.key.toLowerCase() === "r" &&
+        (selection.kind === "unit" || selection.kind === "cubby")
+      ) {
+        e.preventDefault();
+        handleRotateUnit(selection.unitId);
       } else if (e.key === "Delete" || e.key === "Backspace") {
         if (selection.kind === "set") {
-          commit((prev) => ({
-            ...prev,
-            placedSets: prev.placedSets.filter((p) => p.setId !== selection.setId),
-            activePresetId: null,
-          }));
-          setSelection({ kind: "none" });
-          notify("Returned set to Lego tray");
+          handleRemovePlacedSet(selection.setId);
         } else if (selection.kind === "unit") {
-          commit((prev) => ({
-            ...prev,
-            units: prev.units.filter((u) => u.id !== selection.unitId),
-            placedSets: prev.placedSets.filter((p) => p.target.unitId !== selection.unitId),
-            activePresetId: null,
-          }));
-          setSelection({ kind: "none" });
-          notify("Removed Kallax unit");
+          requestDeleteUnit(selection.unitId);
         }
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selection, handleUndo, handleRedo, commit, notify]);
+  }, [
+    selection,
+    handleUndo,
+    handleRedo,
+    handleRotateUnit,
+    handleRemovePlacedSet,
+    requestDeleteUnit,
+  ]);
 
   const handleSelectPreset = (presetId: string) => {
     const preset = PRESET_LAYOUTS.find((p) => p.id === presetId);
@@ -198,44 +373,36 @@ export function App() {
     }));
   };
 
-  const handleAddUnit = (modelId: KallaxModelId) => {
+  const handleAddUnit = (modelId: KallaxModelId, options?: { rotated?: boolean }) => {
     const model = KALLAX_MODELS[modelId];
-    const dims = getUnitDimensions({
-      modelId,
-      rotated: false,
-      mountMode: "floor",
-    });
+    const rotated = Boolean(options?.rotated && model.canRotate);
     const newId = `u-${Date.now().toString(36)}`;
-    // Place gently near the right of existing units or centered
-    const rightMost = state.units.reduce(
-      (max, u) => Math.max(max, u.xCm + getUnitDimensions(u).widthCm),
-      0,
-    );
-    const xCm =
-      rightMost + dims.widthCm + 6 <= state.wall.widthCm
-        ? Math.max(8, rightMost + 4)
-        : Math.max(0, (state.wall.widthCm - dims.widthCm) / 2);
-
-    const nextWallWidth = Math.max(state.wall.widthCm, Math.ceil(xCm + dims.widthCm + 10));
-    const unit: KallaxUnitInstance = {
+    const draft: KallaxUnitInstance = {
       id: newId,
       modelId,
       finishId: state.preferredFinish,
-      rotated: false,
+      rotated,
       mountMode: "floor",
-      xCm: Number(xCm.toFixed(1)),
+      xCm: 0,
       yCm: state.wall.baseboardHeightCm,
       cubbies: {},
     };
 
+    const { xCm, requiredWallWidthCm } = findOpenXForNewUnit(
+      draft,
+      state.units,
+      state.wall.widthCm,
+    );
+    const unit: KallaxUnitInstance = { ...draft, xCm };
+
     commit((prev) => ({
       ...prev,
-      wall: { ...prev.wall, widthCm: nextWallWidth },
+      wall: { ...prev.wall, widthCm: Math.max(prev.wall.widthCm, requiredWallWidthCm) },
       units: [...prev.units, unit],
       activePresetId: null,
     }));
     setSelection({ kind: "unit", unitId: newId });
-    notify(`Added ${model.name}`);
+    notify(`Added ${model.name}${rotated ? " (horizontal)" : ""}`);
   };
 
   const handleMoveUnit = useCallback(
@@ -266,12 +433,24 @@ export function App() {
       yCm: number;
     }>,
   ) => {
+    if (patch.rotated !== undefined) {
+      handleRotateUnit(unitId);
+      return;
+    }
     commit((prev) => ({
       ...prev,
       units: prev.units.map((u) => {
         if (u.id !== unitId) return u;
         const next = { ...u, ...patch };
-        // Ensure cubby sets stay in bounds after rotation
+        if (patch.xCm !== undefined) {
+          const others = prev.units.filter((o) => o.id !== unitId);
+          const resolved = findNearestNonOverlappingX(next, others, prev.wall.widthCm);
+          if (resolved) {
+            next.xCm = resolved.xCm;
+          } else {
+            next.xCm = u.xCm;
+          }
+        }
         return next;
       }),
       activePresetId: null,
@@ -283,29 +462,25 @@ export function App() {
     if (!src) return;
     const dims = getUnitDimensions(src);
     const newId = `u-${Date.now().toString(36)}`;
-    const clone: KallaxUnitInstance = {
+    const draft: KallaxUnitInstance = {
       ...JSON.parse(JSON.stringify(src)),
       id: newId,
-      xCm: Math.min(state.wall.widthCm - dims.widthCm, src.xCm + dims.widthCm + 3),
     };
+    const { xCm, requiredWallWidthCm } = findOpenXForNewUnit(
+      draft,
+      state.units,
+      state.wall.widthCm,
+      src.xCm + dims.widthCm + 2,
+    );
+    const clone: KallaxUnitInstance = { ...draft, xCm };
     commit((prev) => ({
       ...prev,
+      wall: { ...prev.wall, widthCm: Math.max(prev.wall.widthCm, requiredWallWidthCm) },
       units: [...prev.units, clone],
       activePresetId: null,
     }));
     setSelection({ kind: "unit", unitId: newId });
     notify(`Duplicated ${KALLAX_MODELS[src.modelId].name}`);
-  };
-
-  const handleDeleteUnit = (unitId: string) => {
-    commit((prev) => ({
-      ...prev,
-      units: prev.units.filter((u) => u.id !== unitId),
-      placedSets: prev.placedSets.filter((p) => p.target.unitId !== unitId),
-      activePresetId: null,
-    }));
-    setSelection({ kind: "none" });
-    notify("Removed Kallax unit");
   };
 
   const handleToggleUnitLeds = (unitId: string, ledOn: boolean) => {
@@ -466,16 +641,6 @@ export function App() {
     notify(`Moved ${set.name} to top shelf`);
   };
 
-  const handleRemovePlacedSet = (setId: string) => {
-    commit((prev) => ({
-      ...prev,
-      placedSets: prev.placedSets.filter((p) => p.setId !== setId),
-      activePresetId: null,
-    }));
-    setSelection({ kind: "none" });
-    notify("Returned set to Lego tray");
-  };
-
   const handleAutoArrange = () => {
     const targetIds =
       state.placedSets.length > 0
@@ -541,14 +706,21 @@ export function App() {
     reader.readAsText(file);
   };
 
+  const pendingDeleteUnit = pendingDeleteUnitId
+    ? state.units.find((u) => u.id === pendingDeleteUnitId)
+    : undefined;
+  const pendingDeleteSetCount = pendingDeleteUnit
+    ? state.placedSets.filter((p) => p.target.unitId === pendingDeleteUnit.id).length
+    : 0;
+
   const catalog = (
     <LeftSidebar
       state={state}
       measurementUnit={measurementUnit}
       selection={selection}
       onSelect={handleSelect}
-      onAddUnit={(modelId) => {
-        handleAddUnit(modelId);
+      onAddUnit={(modelId, options) => {
+        handleAddUnit(modelId, options);
         setCatalogOpen(false);
       }}
       onChangePreferredFinish={(finishId) =>
@@ -572,8 +744,10 @@ export function App() {
       selection={selection}
       onSelect={handleSelect}
       onUpdateUnit={handleUpdateUnit}
+      onRotateUnit={handleRotateUnit}
+      onToggleUnitBase={handleToggleUnitBase}
       onDuplicateUnit={handleDuplicateUnit}
-      onDeleteUnit={handleDeleteUnit}
+      onDeleteUnit={requestDeleteUnit}
       onToggleUnitLeds={handleToggleUnitLeds}
       onUpdateCubby={handleUpdateCubby}
       onUpdatePlacedSet={handleUpdatePlacedSet}
@@ -630,6 +804,12 @@ export function App() {
           onMoveUnit={handleMoveUnit}
           onPlaceSet={handlePlaceSet}
           onDragSetEnd={() => setDraggingSetId(null)}
+          onRotateUnit={handleRotateUnit}
+          onToggleUnitBase={handleToggleUnitBase}
+          onDeleteUnit={requestDeleteUnit}
+          onMoveSetToTop={handleMoveSetToTop}
+          onRemovePlacedSet={handleRemovePlacedSet}
+          onOpenInspector={isNarrow ? () => setInspectorOpen(true) : undefined}
         />
         {!isNarrow && inspector}
       </div>
@@ -668,6 +848,40 @@ export function App() {
           </Drawer>
         </>
       )}
+
+      <Modal
+        opened={Boolean(pendingDeleteUnit)}
+        onClose={() => setPendingDeleteUnitId(null)}
+        title={
+          pendingDeleteUnit
+            ? `Delete ${KALLAX_MODELS[pendingDeleteUnit.modelId].name}?`
+            : "Delete Kallax unit?"
+        }
+        centered
+        size="sm"
+      >
+        <Text size="sm" mb="md">
+          This shelving unit currently holds{" "}
+          <strong>
+            {pendingDeleteSetCount} placed Lego set{pendingDeleteSetCount === 1 ? "" : "s"}
+          </strong>
+          . Deleting it will return {pendingDeleteSetCount === 1 ? "that set" : "those sets"} to
+          your Lego tray (you can undo right afterward).
+        </Text>
+        <Group justify="flex-end" gap="xs">
+          <Button variant="default" onClick={() => setPendingDeleteUnitId(null)}>
+            Cancel
+          </Button>
+          <Button
+            color="red"
+            onClick={() => {
+              if (pendingDeleteUnit) executeDeleteUnit(pendingDeleteUnit.id);
+            }}
+          >
+            Delete unit
+          </Button>
+        </Group>
+      </Modal>
 
       {showShoppingModal && (
         <ShoppingListModal

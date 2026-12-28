@@ -25,6 +25,7 @@ import {
   ArrowUpToLine,
   CheckCircle2,
   Copy,
+  Layers,
   Lightbulb,
   RotateCw,
   Trash2,
@@ -70,6 +71,8 @@ interface RightInspectorProps {
       yCm: number;
     }>,
   ) => void;
+  onRotateUnit: (unitId: string) => void;
+  onToggleUnitBase: (unitId: string) => void;
   onDuplicateUnit: (unitId: string) => void;
   onDeleteUnit: (unitId: string) => void;
   onToggleUnitLeds: (unitId: string, ledOn: boolean) => void;
@@ -142,6 +145,8 @@ export function RightInspector({
   selection,
   onSelect,
   onUpdateUnit,
+  onRotateUnit,
+  onToggleUnitBase,
   onDuplicateUnit,
   onDeleteUnit,
   onToggleUnitLeds,
@@ -349,16 +354,67 @@ export function RightInspector({
           p.target.col === selection.col,
       );
 
+      const model = KALLAX_MODELS[unit.modelId];
+      const hasBase = unit.mountMode === "underframe";
+
       return (
         <InspectorShell
           label="Cubby Inspector"
           title={`Cubby R${selection.row + 1} · C${selection.col + 1}`}
-          subtitle={`${KALLAX_MODELS[unit.modelId].name} · ${
+          subtitle={`${model.name} · ${
             spec.allowsDisplay ? formatDims(availFull, measurementUnit) : "Closed storage"
           }`}
           onClose={() => onSelect({ kind: "unit", unitId: unit.id })}
           closeLabel="Back to unit inspector"
         >
+          <Paper withBorder radius="sm" p="xs" bg="var(--bg-subtle)">
+            <Stack gap={6}>
+              <Group justify="space-between" gap={6} wrap="nowrap">
+                <Text size="xs" fw={600} c="dimmed">
+                  Inside {model.name}
+                </Text>
+                <Button
+                  size="compact-xs"
+                  variant="subtle"
+                  leftSection={<Layers size={12} />}
+                  onClick={() => onSelect({ kind: "unit", unitId: unit.id })}
+                >
+                  Edit full unit
+                </Button>
+              </Group>
+              <Group gap={6} wrap="wrap">
+                {model.canRotate && (
+                  <Button
+                    size="compact-xs"
+                    variant={unit.rotated ? "light" : "default"}
+                    leftSection={<RotateCw size={12} />}
+                    onClick={() => onRotateUnit(unit.id)}
+                  >
+                    {unit.rotated ? "Vertical" : "Rotate"}
+                  </Button>
+                )}
+                {model.canUseUnderframe && (
+                  <Button
+                    size="compact-xs"
+                    variant={hasBase ? "light" : "default"}
+                    onClick={() => onToggleUnitBase(unit.id)}
+                  >
+                    {hasBase ? "Remove base" : "+ Base"}
+                  </Button>
+                )}
+                <Button
+                  size="compact-xs"
+                  variant="light"
+                  color="red"
+                  leftSection={<Trash2 size={12} />}
+                  onClick={() => onDeleteUnit(unit.id)}
+                >
+                  Delete unit
+                </Button>
+              </Group>
+            </Stack>
+          </Paper>
+
           <SectionLabel>IKEA insert / accessory</SectionLabel>
           <SimpleGrid cols={2} spacing={6}>
             {CUBBY_INSERT_LIST.map((item) => (
@@ -481,14 +537,14 @@ export function RightInspector({
             <Button
               size="compact-sm"
               variant={unit.rotated ? "light" : "default"}
-              onClick={() => onUpdateUnit(unit.id, { rotated: !unit.rotated })}
+              onClick={() => onRotateUnit(unit.id)}
               leftSection={<RotateCw size={13} />}
             >
-              {unit.rotated ? "Horizontal orientation" : "Rotate horizontal"}
+              {unit.rotated ? "Rotate vertical" : "Rotate horizontal"}
             </Button>
           )}
 
-          <SectionLabel>Mounting style</SectionLabel>
+          <SectionLabel>Base &amp; mounting style</SectionLabel>
           <SegmentedControl
             fullWidth
             value={unit.mountMode}
@@ -506,7 +562,7 @@ export function RightInspector({
             }}
             data={[
               { value: "floor", label: "Floor" },
-              { value: "underframe", label: "Legs +18", disabled: !model.canUseUnderframe },
+              { value: "underframe", label: "Base (+18)", disabled: !model.canUseUnderframe },
               { value: "wall-mounted", label: "Floating", disabled: !model.canWallMount },
             ]}
           />

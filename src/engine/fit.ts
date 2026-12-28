@@ -1,8 +1,11 @@
 import {
   CUBBY_INSERTS,
   KALLAX_CONSTANTS,
+  KALLAX_MODELS,
+  cubbyKey,
   getCubbyState,
   getUnitDimensions,
+  getUnitGrid,
   getUnitTopYCm,
 } from "../data/kallax.ts";
 import type {
@@ -364,4 +367,315 @@ export function unitsOverlap(a: KallaxUnitInstance, b: KallaxUnitInstance): bool
   return (
     aLeft < bRight - eps && aRight > bLeft + eps && aBottom < bTop - eps && aTop > bBottom + eps
   );
+}
+
+const OVERLAP_EPS = 0.5;
+
+function unitsOverlapVertically(a: KallaxUnitInstance, b: KallaxUnitInstance): boolean {
+  const da = getUnitDimensions(a);
+  const db = getUnitDimensions(b);
+  const aBottom = a.yCm - da.legHeightCm;
+  const aTop = a.yCm + da.frameHeightCm;
+  const bBottom = b.yCm - db.legHeightCm;
+  const bTop = b.yCm + db.frameHeightCm;
+  return aBottom < bTop - OVERLAP_EPS && aTop > bBottom + OVERLAP_EPS;
+}
+
+/** Compute the widest horizontal open span (cm) along the wall at candidate's vertical band */
+export function getWidestOpenSpanCm(
+  candidate: KallaxUnitInstance,
+  others: KallaxUnitInstance[],
+  wallWidthCm: number,
+): number {
+  const occupied = others
+    .filter((o) => o.id !== candidate.id && unitsOverlapVertically(candidate, o))
+    .map((o) => {
+      const d = getUnitDimensions(o);
+      return [Math.max(0, o.xCm), Math.min(wallWidthCm, o.xCm + d.widthCm)] as [number, number];
+    })
+    .filter(([l, r]) => r > l)
+    .sort((a, b) => a[0] - b[0]);
+
+  const merged: Array<[number, number]> = [];
+  for (const seg of occupied) {
+    const prev = merged[merged.length - 1];
+    if (!prev || seg[0] > prev[1]) {
+      merged.push([seg[0], seg[1]]);
+    } else {
+      prev[1] = Math.max(prev[1], seg[1]);
+    }
+  }
+
+  let cursor = 0;
+  let widest = 0;
+  for (const [l, r] of merged) {
+    widest = Math.max(widest, l - cursor);
+    cursor = Math.max(cursor, r);
+  }
+  widest = Math.max(widest, wallWidthCm - cursor);
+  return Number(widest.toFixed(1));
+}
+
+export interface NonOverlapResult {
+  xCm: number;
+  wasBlocked: boolean;
+}
+
+/**
+ * Find the nearest horizontal xCm within [0, wallWidthCm - widthCm] where `candidate`
+ * does not overlap any vertically colliding unit in `others`.
+ * Touching adjacency (0 cm gap) is allowed. Returns null if no valid slot fits on the wall.
+ */
+export function findNearestNonOverlappingX(
+  candidate: KallaxUnitInstance,
+  others: KallaxUnitInstance[],
+  wallWidthCm: number,
+): NonOverlapResult | null {
+  const dims = getUnitDimensions(candidate);
+  const maxX = wallWidthCm - dims.widthCm;
+  if (maxX < -0.05) return null;
+  const clampedMaxX = Math.max(0, maxX);
+  const desiredX = Math.max(0, Math.min(clampedMaxX, candidate.xCm));
+
+  const blockers = others.filter(
+    (o) => o.id !== candidate.id && unitsOverlapVertically(candidate, o),
+  );
+
+  // Blocked open intervals for candidate.xCm: (oLeft - candW + eps, oRight - eps)
+  const blockedIntervals: Array<[number, number]> = blockers
+    .map((o) => {
+      const od = getUnitDimensions(o);
+      const start = o.xCm - dims.widthCm + OVERLAP_EPS;
+      const end = o.xCm + od.widthCm - OVERLAP_EPS;
+      return [start, end] as [number, number];
+    })
+    .filter(([s, e]) => e > s)
+    .sort((a, b) => a[0] - b[0]);
+
+  const merged: Array<[number, number]> = [];
+  for (const [s, e] of blockedIntervals) {
+    const prev = merged[merged.length - 1];
+    if (!prev || s > prev[1]) {
+      merged.push([s, e]);
+    } else {
+      prev[1] = Math.max(prev[1], e);
+    }
+  }
+
+  // Subtract merged blocked intervals from [0, clampedMaxX]
+  const validIntervals: Array<[number, number]> = [];
+  let cursor = 0;
+  for (const [bs, be] of merged) {
+    if (bs > cursor) {
+      validIntervals.push([cursor, Math.min(clampedMaxX, bs)]);
+    }
+    cursor = Math.max(cursor, be);
+    if (cursor > clampedMaxX) break;
+  }
+  if (cursor <= clampedMaxX) {
+    validIntervals.push([cursor, clampedMaxX]);
+  }
+
+  // Filter out degenerate intervals where start > end + tiny rounding slack
+  const usable = validIntervals.filter(([s, e]) => e >= s - 0.01);
+  if (usable.length === 0) return null;
+
+  // Check if desiredX already lies cleanly inside a valid interval
+  for (const [s, e] of usable) {
+    if (desiredX >= s - 0.01 && desiredX <= e + 0.01) {
+      return { xCm: Number(Math.max(s, Math.min(e, desiredX)).toFixed(1)), wasBlocked: false };
+    }
+  }
+
+  // Pick nearest valid endpoint across all usable intervals (snapping flush to neighbor edges)
+  let bestX = usable[0][0];
+  let bestDist = Infinity;
+  for (const [s, e] of usable) {
+    // Clamp candidate positions onto clean neighbor flush positions when close
+    const pts = [s, e];
+    for (const rawPt of pts) {
+      const pt = Math.max(0, Math.min(clampedMaxX, rawPt));
+      // Snap back to exact flush if rawPt is at a blocker boundary (within OVERLAP_EPS)
+      let snapped = pt;
+      for (const o of blockers) {
+        const od = getUnitDimensions(o);
+        if (Math.abs(pt - (o.xCm + od.widthCm)) <= OVERLAP_EPS + 0.1) {
+          snapped = o.xCm + od.widthCm;
+        } else if (Math.abs(pt - (o.xCm - dims.widthCm)) <= OVERLAP_EPS + 0.1) {
+          snapped = o.xCm - dims.widthCm;
+        }
+      }
+      snapped = Math.max(0, Math.min(clampedMaxX, snapped));
+      const testUnit: KallaxUnitInstance = { ...candidate, xCm: snapped };
+      if (blockers.some((o) => unitsOverlap(testUnit, o))) continue;
+      const dist = Math.abs(snapped - desiredX);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestX = snapped;
+      }
+    }
+  }
+
+  if (!Number.isFinite(bestDist)) return null;
+  return { xCm: Number(bestX.toFixed(1)), wasBlocked: true };
+}
+
+/** Find a guaranteed non-overlapping X slot for adding or duplicating a unit */
+export function findOpenXForNewUnit(
+  candidate: KallaxUnitInstance,
+  existingUnits: KallaxUnitInstance[],
+  wallWidthCm: number,
+  preferredXCm?: number,
+): { xCm: number; requiredWallWidthCm: number } {
+  const dims = getUnitDimensions(candidate);
+  const rightMost = existingUnits.reduce(
+    (max, u) => Math.max(max, u.xCm + getUnitDimensions(u).widthCm),
+    0,
+  );
+
+  // 1. Try preferred spot (e.g. right next to duplicated unit) or just right of existing units
+  const initialX =
+    preferredXCm !== undefined
+      ? preferredXCm
+      : existingUnits.length === 0
+        ? Math.max(0, (wallWidthCm - dims.widthCm) / 2)
+        : rightMost + 2;
+
+  const fitOnCurrentWall = findNearestNonOverlappingX(
+    { ...candidate, xCm: initialX },
+    existingUnits,
+    wallWidthCm,
+  );
+  if (fitOnCurrentWall) {
+    return { xCm: fitOnCurrentWall.xCm, requiredWallWidthCm: wallWidthCm };
+  }
+
+  // 2. No open space on current wall: expand wall cleanly to place right of rightmost unit
+  const expandedX = Number((rightMost + 2).toFixed(1));
+  return {
+    xCm: expandedX,
+    requiredWallWidthCm: Math.max(wallWidthCm, Math.ceil(expandedX + dims.widthCm + 10)),
+  };
+}
+
+/**
+ * Transpose cubby configs and keep placed sets in-bounds when toggling `rotated`
+ * on an asymmetric Kallax unit. Using (r, c) -> (c, r) is its own inverse so toggling
+ * vertical <-> horizontal preserves every cubby and set losslessly.
+ */
+export function remapUnitAfterRotation(
+  unit: KallaxUnitInstance,
+  placedSets: PlacedSet[],
+  getSetWidth?: (setId: string) => number,
+): { cubbies: KallaxUnitInstance["cubbies"]; placedSets: PlacedSet[] } {
+  const { cols, rows } = getUnitGrid(unit);
+  const nextUnit: KallaxUnitInstance = { ...unit, rotated: !unit.rotated };
+  const nextDims = getUnitDimensions(nextUnit);
+
+  if (cols === rows) {
+    return { cubbies: unit.cubbies, placedSets };
+  }
+
+  const nextCubbies: KallaxUnitInstance["cubbies"] = {};
+  for (const [key, value] of Object.entries(unit.cubbies)) {
+    const [rStr, cStr] = key.split("-");
+    const r = Number(rStr);
+    const c = Number(cStr);
+    if (!Number.isNaN(r) && !Number.isNaN(c)) {
+      nextCubbies[cubbyKey(c, r)] = value;
+    }
+  }
+
+  const nextPlacedSets = placedSets.map((p) => {
+    if (p.target.unitId !== unit.id) return p;
+    if (p.target.kind === "cubby") {
+      return {
+        ...p,
+        target: {
+          ...p.target,
+          row: p.target.col,
+          col: p.target.row,
+        },
+      };
+    }
+    // Top-placed set: keep centered/clamped inside new unit width
+    const setW = getSetWidth ? getSetWidth(p.setId) : 20;
+    const maxOffset = Math.max(0, nextDims.widthCm - setW);
+    const clampedOffset =
+      p.target.offsetXCm > maxOffset || p.target.offsetXCm < -6
+        ? Number(((nextDims.widthCm - setW) / 2).toFixed(1))
+        : p.target.offsetXCm;
+    return {
+      ...p,
+      target: {
+        ...p.target,
+        offsetXCm: clampedOffset,
+      },
+    };
+  });
+
+  return { cubbies: nextCubbies, placedSets: nextPlacedSets };
+}
+
+export type SmartRotateResult =
+  | { ok: true; xCm: number; yCm: number; nudged: boolean }
+  | { ok: false; reason: string };
+
+/**
+ * Collision-aware rotation check: validates wall height & width, auto-nudges flush
+ * to avoid overlapping neighbors, or returns a plain-English reason if rotation won't fit.
+ */
+export function trySmartRotateUnit(
+  unit: KallaxUnitInstance,
+  allUnits: KallaxUnitInstance[],
+  wall: WallConfig,
+): SmartRotateResult {
+  const model = KALLAX_MODELS[unit.modelId];
+  if (!model.canRotate) {
+    return { ok: false, reason: `${model.name} is square and already symmetric.` };
+  }
+
+  const nextRotated = !unit.rotated;
+  const candidate: KallaxUnitInstance = { ...unit, rotated: nextRotated };
+  const candDims = getUnitDimensions(candidate);
+
+  const nextY =
+    unit.mountMode === "wall-mounted"
+      ? Math.max(candDims.legHeightCm, Math.min(wall.heightCm - candDims.frameHeightCm, unit.yCm))
+      : wall.baseboardHeightCm + candDims.legHeightCm;
+
+  const totalHeightNeeded =
+    unit.mountMode === "wall-mounted"
+      ? candDims.frameHeightCm
+      : wall.baseboardHeightCm + candDims.legHeightCm + candDims.frameHeightCm;
+
+  if (totalHeightNeeded > wall.heightCm + 0.5) {
+    return {
+      ok: false,
+      reason: `Can't rotate ${model.name} ${nextRotated ? "horizontal" : "vertical"}: needs ${Math.round(
+        totalHeightNeeded,
+      )} cm height, wall is ${Math.round(wall.heightCm)} cm tall.`,
+    };
+  }
+
+  const others = allUnits.filter((u) => u.id !== unit.id);
+  const candidateAtY: KallaxUnitInstance = { ...candidate, yCm: nextY };
+  const resolved = findNearestNonOverlappingX(candidateAtY, others, wall.widthCm);
+
+  if (!resolved) {
+    const widestSpan = getWidestOpenSpanCm(candidateAtY, others, wall.widthCm);
+    return {
+      ok: false,
+      reason: `Can't rotate ${model.name} ${nextRotated ? "horizontal" : "vertical"}: needs ${Math.round(
+        candDims.widthCm,
+      )} cm wide, widest open span is ${Math.round(widestSpan)} cm. Widen wall or move a unit.`,
+    };
+  }
+
+  return {
+    ok: true,
+    xCm: resolved.xCm,
+    yCm: Number(nextY.toFixed(1)),
+    nudged: Math.abs(resolved.xCm - unit.xCm) > 0.5,
+  };
 }

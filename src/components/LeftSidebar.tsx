@@ -18,10 +18,15 @@ import {
   TextInput,
   UnstyledButton,
 } from "@mantine/core";
-import { Box, FileSpreadsheet, Layers, PaintBucket, Plus, Search } from "lucide-react";
+import { Box, FileSpreadsheet, Layers, PaintBucket, Plus, RotateCw, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { KALLAX_FINISHES, KALLAX_FINISH_LIST, KALLAX_MODEL_LIST } from "../data/kallax.ts";
+import {
+  KALLAX_FINISHES,
+  KALLAX_FINISH_LIST,
+  KALLAX_MODEL_LIST,
+  getUnitDimensions,
+} from "../data/kallax.ts";
 import { LEGO_THEMES, getAllSets } from "../data/legoCatalog.ts";
 import { WALL_PAINT_LIST } from "../data/presets.ts";
 import { evaluatePlacedSet } from "../engine/fit.ts";
@@ -43,7 +48,7 @@ interface LeftSidebarProps {
   measurementUnit: MeasurementUnit;
   selection: SelectionState;
   onSelect: (sel: SelectionState) => void;
-  onAddUnit: (modelId: KallaxModelId) => void;
+  onAddUnit: (modelId: KallaxModelId, options?: { rotated?: boolean }) => void;
   onChangePreferredFinish: (finishId: KallaxFinishId) => void;
   onUpdateWall: (patch: Partial<WallConfig>) => void;
   onOpenCustomSet: (mode: "single" | "csv") => void;
@@ -79,6 +84,9 @@ export function LeftSidebar({
   const [query, setQuery] = useState("");
   const [themeFilter, setThemeFilter] = useState<LegoTheme | "ALL">("ALL");
   const [placementFilter, setPlacementFilter] = useState<"all" | "unplaced" | "placed">("all");
+  const [newUnitOrientation, setNewUnitOrientation] = useState<"vertical" | "horizontal">(
+    "vertical",
+  );
 
   const allSets = useMemo(() => getAllSets(state.customSets), [state.customSets]);
   const placedMap = useMemo(
@@ -284,22 +292,53 @@ export function LeftSidebar({
 
             <Divider />
 
+            <Stack gap={6}>
+              <Group justify="space-between" align="center">
+                <SectionLabel>Orientation for new units</SectionLabel>
+                <Group gap={4} c="dimmed">
+                  <RotateCw size={11} />
+                  <Text size="xs" c="dimmed">
+                    Rotatable
+                  </Text>
+                </Group>
+              </Group>
+              <SegmentedControl
+                fullWidth
+                size="xs"
+                aria-label="New Kallax orientation"
+                value={newUnitOrientation}
+                onChange={(value) => setNewUnitOrientation(value as "vertical" | "horizontal")}
+                data={[
+                  { value: "vertical", label: "Vertical" },
+                  { value: "horizontal", label: "Horizontal" },
+                ]}
+              />
+            </Stack>
+
             <SectionLabel>Click to add unit to wall</SectionLabel>
             <SimpleGrid cols={2} spacing={8}>
               {KALLAX_MODEL_LIST.map((model) => {
                 const finish = KALLAX_FINISHES[state.preferredFinish];
+                const rotated = model.canRotate && newUnitOrientation === "horizontal";
+                const cols = rotated ? model.rows : model.cols;
+                const rows = rotated ? model.cols : model.rows;
+                const dims = getUnitDimensions({
+                  modelId: model.id,
+                  rotated,
+                  mountMode: "floor",
+                });
                 const cell = 7;
                 const gap = 1.5;
                 const frame = 3;
-                const pw = model.cols * cell + (model.cols - 1) * gap + frame * 2;
-                const ph = model.rows * cell + (model.rows - 1) * gap + frame * 2;
+                const pw = cols * cell + (cols - 1) * gap + frame * 2;
+                const ph = rows * cell + (rows - 1) * gap + frame * 2;
 
                 return (
                   <UnstyledButton
                     key={model.id}
                     id={`add-unit-${model.id}`}
                     className="unit-card"
-                    onClick={() => onAddUnit(model.id)}
+                    onClick={() => onAddUnit(model.id, { rotated })}
                   >
                     <div className="unit-card-preview">
                       <svg
@@ -317,8 +356,8 @@ export function LeftSidebar({
                           stroke={finish.frameEdge}
                           strokeWidth="1"
                         />
-                        {Array.from({ length: model.rows }).map((_, r) =>
-                          Array.from({ length: model.cols }).map((__, c) => (
+                        {Array.from({ length: rows }).map((_, r) =>
+                          Array.from({ length: cols }).map((__, c) => (
                             <rect
                               key={`${r}-${c}`}
                               x={frame + c * (cell + gap)}
@@ -333,11 +372,20 @@ export function LeftSidebar({
                       </svg>
                     </div>
                     <div>
-                      <Text size="sm" fw={600}>
-                        {model.name}
-                      </Text>
+                      <Group gap={4} justify="center" wrap="nowrap">
+                        <Text size="sm" fw={600}>
+                          {model.name}
+                        </Text>
+                        {rotated && (
+                          <Badge size="xs" variant="light" color="brick">
+                            Horiz.
+                          </Badge>
+                        )}
+                      </Group>
                       <Text size="xs" c="dimmed">
-                        {model.articleHint} · ${model.priceEstimateUsd}
+                        {formatLength(dims.widthCm, measurementUnit)} ×{" "}
+                        {formatLength(dims.frameHeightCm, measurementUnit)} · $
+                        {model.priceEstimateUsd}
                       </Text>
                     </div>
                   </UnstyledButton>
