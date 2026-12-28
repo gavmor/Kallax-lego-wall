@@ -166,6 +166,17 @@ export function App() {
   };
 
   const handleUpdateWall = (patch: Partial<WallConfig>) => {
+    const keys = Object.keys(patch);
+    const viewOnly = keys.every(
+      (k) => k === "nightPreview" || k === "showDimensions" || k === "showCenterGuide",
+    );
+    if (viewOnly) {
+      setState((prev) => ({
+        ...prev,
+        wall: { ...prev.wall, ...patch },
+      }));
+      return;
+    }
     commit((prev) => ({
       ...prev,
       wall: { ...prev.wall, ...patch },
@@ -598,6 +609,7 @@ export function App() {
       {showShoppingModal && (
         <ShoppingListModal
           state={state}
+          measurementUnit={measurementUnit}
           onClose={() => setShowShoppingModal(false)}
           onNotify={notify}
         />

@@ -501,6 +501,7 @@ export function WallCanvas({
               silhouette={set.silhouette}
               primaryColor={set.primaryColor}
               accentColor={set.accentColor}
+              stretchWide={drawW / drawH > 1.7}
             />
           </div>
         </foreignObject>
@@ -1157,7 +1158,7 @@ export function WallCanvas({
 
                   {/* Unit dimensions footer */}
                   {state.wall.showDimensions && (
-                    <g pointerEvents="none" opacity={night ? 0.56 : 0.72}>
+                    <g pointerEvents="none" opacity={night ? 0.88 : 0.72}>
                       <text
                         x={unit.xCm + dims.widthCm / 2}
                         y={Math.min(
@@ -1165,9 +1166,9 @@ export function WallCanvas({
                           svgTop + dims.frameHeightCm + dims.legHeightCm + 6.5,
                         )}
                         textAnchor="middle"
-                        fontSize="4.6"
+                        fontSize="4.8"
                         fontFamily="JetBrains Mono, monospace"
-                        fill={night ? "#dfd6c8" : wallPaint.textMuted}
+                        fill={night ? "#ebe3d5" : wallPaint.textMuted}
                       >
                         {model.id}
                         {unit.rotated ? " horiz." : ""} ·{" "}

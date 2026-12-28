@@ -4,9 +4,11 @@ interface LegoArtworkProps {
   silhouette: LegoSilhouette;
   primaryColor: string;
   accentColor: string;
-  /** Render inside a 0 0 100 100 viewBox or explicit dimensions */
+  /** Render inside a tailored viewBox or explicit dimensions */
   width?: number | string;
   height?: number | string;
+  /** When true, scale silhouette to span container width naturally (for wide top-shelf models) */
+  stretchWide?: boolean;
   className?: string;
 }
 
@@ -20,9 +22,20 @@ export function LegoArtwork({
   accentColor,
   width = "100%",
   height = "100%",
+  stretchWide = false,
   className,
 }: LegoArtworkProps) {
   const stroke = "rgba(24, 20, 16, 0.34)";
+
+  const getViewBox = () => {
+    if (!stretchWide) return "0 0 100 100";
+    if (silhouette === "titanic") return "2 14 96 82";
+    if (silhouette === "rocket") return "4 40 94 36";
+    if (silhouette === "plane") return "2 24 96 72";
+    if (silhouette === "falcon") return "2 22 96 64";
+    if (silhouette === "car") return "4 32 92 50";
+    return "0 0 100 100";
+  };
 
   const renderShape = () => {
     switch (silhouette) {
@@ -1079,11 +1092,11 @@ export function LegoArtwork({
 
   return (
     <svg
-      viewBox="0 0 100 100"
+      viewBox={getViewBox()}
       width={width}
       height={height}
       className={className}
-      preserveAspectRatio="xMidYMax meet"
+      preserveAspectRatio={stretchWide ? "none" : "xMidYMax meet"}
       aria-hidden="true"
     >
       {renderShape()}

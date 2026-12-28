@@ -248,16 +248,22 @@ textarea:focus-visible {
   border-color: var(--accent-hover);
 }
 
-.btn-active {
+.btn.btn-active {
   background: var(--accent-soft);
   border-color: #dfbaa9;
   color: var(--accent-hover);
 }
 
-.btn-night-active {
+.btn.btn-night-active {
   background: #2b2722;
   border-color: #2b2722;
   color: #f4d38c;
+}
+
+.btn.btn-night-active:hover:not(:disabled) {
+  background: #3b352d;
+  border-color: #3b352d;
+  color: #ffe3a3;
 }
 
 .btn-icon {
@@ -482,10 +488,10 @@ textarea:focus-visible {
 
 .set-card {
   display: grid;
-  grid-template-columns: 44px 1fr auto;
+  grid-template-columns: 44px 1fr;
   align-items: center;
   gap: 9px;
-  padding: 7px 8px;
+  padding: 7px 9px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-hairline);
   background: var(--bg-panel);
@@ -495,6 +501,14 @@ textarea:focus-visible {
     box-shadow 120ms ease,
     transform 120ms ease;
   user-select: none;
+}
+
+.set-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
 }
 
 .set-card:hover {
@@ -1254,7 +1268,7 @@ table.spec-table tr:last-child td {
 
 .toast {
   position: fixed;
-  bottom: 20px;
+  bottom: 60px;
   left: 50%;
   transform: translateX(-50%);
   padding: 8px 16px;

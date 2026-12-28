@@ -129,7 +129,9 @@ export function buildShoppingList(state: PlannerState): ShoppingListSummary {
       id: "led-strips",
       category: "Lighting & Hardware",
       name: "Warm LED Cubby Strip Kit (6-bar)",
-      detail: `Covers ${totalLedCubbies} illuminated cubby${totalLedCubbies === 1 ? "" : "ies"} with diffuser channels`,
+      detail: `Covers ${totalLedCubbies} illuminated ${
+        totalLedCubbies === 1 ? "cubby" : "cubbies"
+      } with diffuser channels`,
       quantity: kits,
       unitPriceUsd: 32,
       totalPriceUsd: kits * 32,

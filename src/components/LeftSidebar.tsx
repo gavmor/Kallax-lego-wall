@@ -208,27 +208,27 @@ export function LeftSidebar({
                     />
                   </div>
                   <div className="set-info">
-                    <span className="set-name">{set.name}</span>
+                    <div className="set-title-row">
+                      <span className="set-name">{set.name}</span>
+                      {fit ? (
+                        <span
+                          className={`mini-pill ${
+                            fit.severity === "perfect"
+                              ? "placed"
+                              : fit.severity === "too-large" || fit.severity === "blocked"
+                                ? "err"
+                                : "warn"
+                          }`}
+                        >
+                          {fit.severity === "perfect" ? "Placed" : fit.label}
+                        </span>
+                      ) : set.preferTop ? (
+                        <span className="mini-pill top">Top</span>
+                      ) : null}
+                    </div>
                     <span className="set-meta">
                       #{set.setNumber} · {formatDims(set.dims, measurementUnit)}
                     </span>
-                  </div>
-                  <div className="set-badges">
-                    {fit ? (
-                      <span
-                        className={`mini-pill ${
-                          fit.severity === "perfect"
-                            ? "placed"
-                            : fit.severity === "too-large" || fit.severity === "blocked"
-                              ? "err"
-                              : "warn"
-                        }`}
-                      >
-                        {fit.severity === "perfect" ? "Placed" : fit.label}
-                      </span>
-                    ) : set.preferTop ? (
-                      <span className="mini-pill top">Top</span>
-                    ) : null}
                   </div>
                 </div>
               );

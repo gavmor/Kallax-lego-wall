@@ -1,15 +1,22 @@
 import { Check, Copy, Download, ShieldAlert, X } from "lucide-react";
 import { useState } from "react";
 import { buildShoppingList, exportShoppingListMarkdown } from "../engine/shoppingList.ts";
-import type { PlannerState } from "../types/planner.ts";
+import { formatLength } from "../engine/units.ts";
+import type { MeasurementUnit, PlannerState } from "../types/planner.ts";
 
 interface ShoppingListModalProps {
   state: PlannerState;
+  measurementUnit: MeasurementUnit;
   onClose: () => void;
   onNotify: (msg: string) => void;
 }
 
-export function ShoppingListModal({ state, onClose, onNotify }: ShoppingListModalProps) {
+export function ShoppingListModal({
+  state,
+  measurementUnit,
+  onClose,
+  onNotify,
+}: ShoppingListModalProps) {
   const [copied, setCopied] = useState(false);
   const summary = buildShoppingList(state);
 
@@ -52,7 +59,8 @@ export function ShoppingListModal({ state, onClose, onNotify }: ShoppingListModa
               IKEA Shopping &amp; Build Sheet
             </h2>
             <p className="modal-sub">
-              {state.name} · {state.wall.widthCm} × {state.wall.heightCm} cm wall
+              {state.name} · {formatLength(state.wall.widthCm, measurementUnit)} ×{" "}
+              {formatLength(state.wall.heightCm, measurementUnit)} wall
             </p>
           </div>
           <button type="button" className="btn btn-icon" onClick={onClose} aria-label="Close">

@@ -194,8 +194,8 @@ export function scoreWallLayout(state: PlannerState): WallScoreBreakdown {
       label: "Lighting & Dust Care",
       score: polishScore,
       max: 20,
-      summary: `${ledLitSlots}/${totalDisplaySlots} LED-lit · ${storageCubbies} storage cubby${
-        storageCubbies === 1 ? "" : "ies"
+      summary: `${ledLitSlots}/${totalDisplaySlots} slots LED-lit · ${storageCubbies} storage ${
+        storageCubbies === 1 ? "cubby" : "cubbies"
       }`,
     },
   ];
