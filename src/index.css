@@ -1364,6 +1364,10 @@ table.spec-table tr:last-child td {
 
 @media (max-width: 840px) {
   .app-shell {
+    /* The top bar wraps to multiple rows here, so its grid row must size
+       to content. A fixed --topbar-h row let the wrapped controls spill
+       out and overlap the sidebar tabs below. */
+    grid-template-rows: auto 1fr;
     overflow: auto;
     height: auto;
     min-height: 100vh;
@@ -1385,5 +1389,109 @@ table.spec-table tr:last-child td {
     flex-wrap: wrap;
     height: auto;
     padding: 8px 12px;
+    row-gap: 8px;
+  }
+  /* Row 1: brand + preset. Row 2: view controls left, actions right. */
+  .topbar-left {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .preset-select-wrap {
+    flex: 1;
+    min-width: 0;
+  }
+  .preset-select {
+    width: 100%;
+    min-width: 0;
+    text-overflow: ellipsis;
+  }
+  .topbar-center {
+    margin-right: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Phone: three deliberate rows instead of one crowded wrapping row.
+     Brand + primary action, preset + auto-arrange, then the icon
+     controls. The group wrappers dissolve so each control can be
+     placed directly. */
+  .topbar {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto auto auto;
+    /* Area names avoid CSS keywords: "auto" would invalidate the
+       whole template and silently fall back to auto-placement. */
+    grid-template-areas:
+      "brand brand brand shopping shopping shopping shopping"
+      "preset preset preset preset arrange arrange arrange"
+      "undo redo units units night imp exp";
+    align-items: center;
+    gap: 6px 8px;
+    padding: 10px 12px;
+  }
+  .topbar-left,
+  .topbar-center,
+  .topbar-right {
+    display: contents;
+  }
+  .brand {
+    grid-area: brand;
+    justify-self: start;
+    padding-right: 0;
+    border-right: none;
+  }
+  .brand-text {
+    white-space: nowrap;
+  }
+  #btn-shopping-list {
+    grid-area: shopping;
+    justify-self: end;
+  }
+  .preset-select-wrap {
+    grid-area: preset;
+  }
+  #btn-auto-arrange {
+    grid-area: arrange;
+    justify-self: end;
+  }
+  /* Auto-Arrange keeps its label on phones; it is a primary action and
+     an unlabelled sparkle icon does not say what it does. */
+  #btn-auto-arrange .hide-sm {
+    display: inline;
+  }
+  #btn-undo {
+    grid-area: undo;
+  }
+  #btn-redo {
+    grid-area: redo;
+  }
+  .segmented {
+    grid-area: units;
+    justify-self: start;
+  }
+  #btn-night-preview {
+    grid-area: night;
+    justify-self: end;
+  }
+  #btn-import-json {
+    grid-area: imp;
+    justify-self: end;
+  }
+  #btn-export-json {
+    grid-area: exp;
+    justify-self: end;
+  }
+  /* Slightly larger touch targets than the desktop 32px. */
+  .topbar .btn {
+    height: 36px;
+  }
+  .topbar .btn-icon {
+    width: 36px;
+  }
+  .topbar .segmented button {
+    height: 30px;
+    padding: 0 11px;
+  }
+  .preset-select-wrap {
+    height: 36px;
   }
 }

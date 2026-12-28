@@ -125,6 +125,8 @@ export function TopBar({
           className={`btn ${nightPreview ? "btn-night-active" : ""}`}
           onClick={onToggleNight}
           title="Preview warm LED shelf lighting at dusk"
+          aria-label={nightPreview ? "Daylight" : "Night LED preview"}
+          aria-pressed={nightPreview}
         >
           {nightPreview ? <Sun size={14} /> : <Moon size={14} />}
           <span className="hide-sm">{nightPreview ? "Daylight" : "Night LED"}</span>
@@ -138,6 +140,7 @@ export function TopBar({
           className="btn"
           onClick={onAutoArrange}
           title="Smartly arrange sets across your Kallax cubbies and top shelves"
+          aria-label="Auto-arrange sets"
         >
           <Sparkles size={14} />
           <span className="hide-sm">Auto-Arrange</span>
