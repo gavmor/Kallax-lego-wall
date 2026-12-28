@@ -1,4 +1,5 @@
 import {
+  Accordion,
   ActionIcon,
   Alert,
   Badge,
@@ -197,30 +198,36 @@ export function RightInspector({
             )}
           </Alert>
 
-          <SectionLabel>Clearance margins</SectionLabel>
-          <SimpleGrid cols={3} spacing={6}>
-            {(
-              [
-                [fit.clearanceW, "Width"],
-                [fit.clearanceH, placed.target.kind === "top" ? "Ceiling" : "Height"],
-                [fit.clearanceD, "Depth"],
-              ] as Array<[number, string]>
-            ).map(([value, label]) => (
-              <Paper key={label} withBorder radius="sm" p={6} ta="center">
-                <Text
-                  ff="monospace"
-                  fw={700}
-                  size="sm"
-                  c={value < 0 ? "red" : value < 2 ? "yellow.8" : undefined}
-                >
-                  {formatSignedMargin(value, measurementUnit)}
-                </Text>
-                <Text size="xs" c="dimmed">
-                  {label}
-                </Text>
-              </Paper>
-            ))}
-          </SimpleGrid>
+          <Accordion multiple defaultValue={["clearance"]} variant="separated">
+            <Accordion.Item value="clearance">
+              <Accordion.Control>Clearance margins</Accordion.Control>
+              <Accordion.Panel>
+                <SimpleGrid cols={3} spacing={6}>
+                  {(
+                    [
+                      [fit.clearanceW, "Width"],
+                      [fit.clearanceH, placed.target.kind === "top" ? "Ceiling" : "Height"],
+                      [fit.clearanceD, "Depth"],
+                    ] as Array<[number, string]>
+                  ).map(([value, label]) => (
+                    <Paper key={label} withBorder radius="sm" p={6} ta="center">
+                      <Text
+                        ff="monospace"
+                        fw={700}
+                        size="sm"
+                        c={value < 0 ? "red" : value < 2 ? "yellow.8" : undefined}
+                      >
+                        {formatSignedMargin(value, measurementUnit)}
+                      </Text>
+                      <Text size="xs" c="dimmed">
+                        {label}
+                      </Text>
+                    </Paper>
+                  ))}
+                </SimpleGrid>
+              </Accordion.Panel>
+            </Accordion.Item>
+          </Accordion>
 
           <Group justify="space-between">
             <Text size="xs" c="dimmed">
@@ -533,12 +540,17 @@ export function RightInspector({
             {allLedsOn ? "Turn off unit LEDs" : "Light up display cubbies"}
           </Button>
 
-          <Alert color="gray" variant="light">
-            <Text size="xs">
-              <strong>Spec:</strong> Max {model.maxLoadPerCubbyKg} kg/cubby · {model.maxTopLoadKg}{" "}
-              kg top load. {model.recommendedNotes}
-            </Text>
-          </Alert>
+          <Accordion variant="separated">
+            <Accordion.Item value="spec">
+              <Accordion.Control>Load spec &amp; notes</Accordion.Control>
+              <Accordion.Panel>
+                <Text size="xs" c="dimmed">
+                  Max {model.maxLoadPerCubbyKg} kg/cubby · {model.maxTopLoadKg} kg top load.{" "}
+                  {model.recommendedNotes}
+                </Text>
+              </Accordion.Panel>
+            </Accordion.Item>
+          </Accordion>
 
           <Divider />
 
@@ -625,21 +637,27 @@ export function RightInspector({
 
       <Divider />
 
-      <SectionLabel>Design notes</SectionLabel>
-      <Stack gap={7}>
-        {score.tips.map((tip) => (
-          <Alert
-            key={tip.id}
-            variant="light"
-            color={tip.tone === "warn" ? "yellow" : tip.tone === "positive" ? "green" : "gray"}
-            title={tip.title}
-          >
-            <Text size="xs">{tip.detail}</Text>
-          </Alert>
-        ))}
-      </Stack>
-
-      <Divider />
+      <Accordion multiple defaultValue={["notes"]} variant="separated">
+        <Accordion.Item value="notes">
+          <Accordion.Control>Design notes</Accordion.Control>
+          <Accordion.Panel>
+            <Stack gap={7}>
+              {score.tips.map((tip) => (
+                <Alert
+                  key={tip.id}
+                  variant="light"
+                  color={
+                    tip.tone === "warn" ? "yellow" : tip.tone === "positive" ? "green" : "gray"
+                  }
+                  title={tip.title}
+                >
+                  <Text size="xs">{tip.detail}</Text>
+                </Alert>
+              ))}
+            </Stack>
+          </Accordion.Panel>
+        </Accordion.Item>
+      </Accordion>
 
       <Text size="xs" c="dimmed">
         Click any <strong>Kallax frame</strong> to edit finish or mounting, any{" "}

@@ -1,3 +1,5 @@
+import { Drawer } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CustomSetModal } from "./components/CustomSetModal.tsx";
@@ -67,6 +69,21 @@ export function App() {
   const [draggingSetId, setDraggingSetId] = useState<string | null>(null);
   const [showShoppingModal, setShowShoppingModal] = useState(false);
   const [customSetModalMode, setCustomSetModalMode] = useState<"single" | "csv" | null>(null);
+  // Narrow screens: canvas first, catalog and inspector as drawers over it.
+  const isNarrow = useMediaQuery("(max-width: 840px)", false, { getInitialValueInEffect: false });
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+
+  const handleSelect = useCallback(
+    (sel: SelectionState) => {
+      setSelection(sel);
+      if (isNarrow) {
+        setCatalogOpen(false);
+        setInspectorOpen(sel.kind !== "none");
+      }
+    },
+    [isNarrow],
+  );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const notify = useCallback((msg: string) => {
@@ -524,6 +541,47 @@ export function App() {
     reader.readAsText(file);
   };
 
+  const catalog = (
+    <LeftSidebar
+      state={state}
+      measurementUnit={measurementUnit}
+      selection={selection}
+      onSelect={handleSelect}
+      onAddUnit={(modelId) => {
+        handleAddUnit(modelId);
+        setCatalogOpen(false);
+      }}
+      onChangePreferredFinish={(finishId) =>
+        commit((prev) => ({ ...prev, preferredFinish: finishId }))
+      }
+      onUpdateWall={handleUpdateWall}
+      onOpenCustomSet={(mode) => setCustomSetModalMode(mode)}
+      onQuickPlaceSet={(setId) => {
+        handleQuickPlaceSet(setId);
+        setCatalogOpen(false);
+      }}
+      onDragSetStart={(setId) => setDraggingSetId(setId)}
+      onDragSetEnd={() => setDraggingSetId(null)}
+    />
+  );
+
+  const inspector = (
+    <RightInspector
+      state={state}
+      measurementUnit={measurementUnit}
+      selection={selection}
+      onSelect={handleSelect}
+      onUpdateUnit={handleUpdateUnit}
+      onDuplicateUnit={handleDuplicateUnit}
+      onDeleteUnit={handleDeleteUnit}
+      onToggleUnitLeds={handleToggleUnitLeds}
+      onUpdateCubby={handleUpdateCubby}
+      onUpdatePlacedSet={handleUpdatePlacedSet}
+      onMoveSetToTop={handleMoveSetToTop}
+      onRemovePlacedSet={handleRemovePlacedSet}
+    />
+  );
+
   return (
     <div className="app-shell">
       <h1
@@ -557,51 +615,59 @@ export function App() {
         onOpenShopping={() => setShowShoppingModal(true)}
         onExportJson={handleExportJson}
         onImportJson={() => fileInputRef.current?.click()}
+        onOpenCatalog={() => setCatalogOpen(true)}
+        onOpenInspector={() => setInspectorOpen(true)}
       />
 
       <div className="studio-body">
-        <LeftSidebar
-          state={state}
-          measurementUnit={measurementUnit}
-          selection={selection}
-          onSelect={setSelection}
-          onAddUnit={handleAddUnit}
-          onChangePreferredFinish={(finishId) =>
-            commit((prev) => ({ ...prev, preferredFinish: finishId }))
-          }
-          onUpdateWall={handleUpdateWall}
-          onOpenCustomSet={(mode) => setCustomSetModalMode(mode)}
-          onQuickPlaceSet={handleQuickPlaceSet}
-          onDragSetStart={(setId) => setDraggingSetId(setId)}
-          onDragSetEnd={() => setDraggingSetId(null)}
-        />
-
+        {!isNarrow && catalog}
         <WallCanvas
           state={state}
           measurementUnit={measurementUnit}
           selection={selection}
           draggingSetId={draggingSetId}
-          onSelect={setSelection}
+          onSelect={handleSelect}
           onMoveUnit={handleMoveUnit}
           onPlaceSet={handlePlaceSet}
           onDragSetEnd={() => setDraggingSetId(null)}
         />
-
-        <RightInspector
-          state={state}
-          measurementUnit={measurementUnit}
-          selection={selection}
-          onSelect={setSelection}
-          onUpdateUnit={handleUpdateUnit}
-          onDuplicateUnit={handleDuplicateUnit}
-          onDeleteUnit={handleDeleteUnit}
-          onToggleUnitLeds={handleToggleUnitLeds}
-          onUpdateCubby={handleUpdateCubby}
-          onUpdatePlacedSet={handleUpdatePlacedSet}
-          onMoveSetToTop={handleMoveSetToTop}
-          onRemovePlacedSet={handleRemovePlacedSet}
-        />
+        {!isNarrow && inspector}
       </div>
+
+      {isNarrow && (
+        <>
+          <Drawer
+            opened={catalogOpen}
+            onClose={() => setCatalogOpen(false)}
+            position="left"
+            size="min(340px, 92vw)"
+            padding={0}
+            keepMounted
+            aria-label="Catalog drawer"
+            styles={{
+              header: { padding: "6px 10px 0" },
+              body: { padding: 0, height: "calc(100% - 38px)" },
+            }}
+          >
+            {catalog}
+          </Drawer>
+          <Drawer
+            opened={inspectorOpen}
+            onClose={() => setInspectorOpen(false)}
+            position="right"
+            size="min(340px, 92vw)"
+            padding={0}
+            keepMounted
+            aria-label="Inspector drawer"
+            styles={{
+              header: { padding: "6px 10px 0" },
+              body: { padding: 0, height: "calc(100% - 38px)" },
+            }}
+          >
+            {inspector}
+          </Drawer>
+        </>
+      )}
 
       {showShoppingModal && (
         <ShoppingListModal

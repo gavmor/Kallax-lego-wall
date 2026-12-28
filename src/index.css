@@ -388,6 +388,12 @@ body,
   display: inline;
 }
 
+/* Catalog/inspector drawer buttons only exist where the sidebars
+   become drawers. */
+.mobile-only {
+  display: none;
+}
+
 /* Responsive collapse for narrow screens */
 @media (max-width: 1080px) {
   :root {
@@ -405,22 +411,18 @@ body,
        to content. A fixed --topbar-h row let the wrapped controls spill
        out and overlap the sidebar tabs below. */
     grid-template-rows: auto 1fr;
-    overflow: auto;
-    height: auto;
-    min-height: 100vh;
   }
+  /* Canvas first: catalog and inspector are drawers over it. */
   .studio-body {
     grid-template-columns: 1fr;
-    overflow: visible;
   }
   .sidebar-left,
   .sidebar-right {
     border: none;
-    border-top: 1px solid var(--border-hairline);
-    max-height: 360px;
+    height: 100%;
   }
-  .canvas-stage {
-    min-height: 460px;
+  .mobile-only {
+    display: inline-flex;
   }
   .topbar {
     flex-wrap: wrap;
@@ -449,13 +451,13 @@ body,
      placed directly. */
   .topbar {
     display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr) auto auto auto auto;
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto auto auto auto;
     /* Area names avoid CSS keywords: "auto" would invalidate the
        whole template and silently fall back to auto-placement. */
     grid-template-areas:
-      "brand brand brand shopping shopping shopping shopping"
-      "preset preset preset preset arrange arrange arrange"
-      "undo redo units units night imp exp";
+      "brand brand brand brand shopping shopping shopping shopping"
+      "preset preset preset preset arrange arrange arrange arrange"
+      "undo redo units units night catalog inspector menu";
     align-items: center;
     gap: 6px 8px;
     padding: 10px 12px;
@@ -504,12 +506,16 @@ body,
     grid-area: night;
     justify-self: end;
   }
-  #btn-import-json {
-    grid-area: imp;
+  #btn-open-catalog {
+    grid-area: catalog;
     justify-self: end;
   }
-  #btn-export-json {
-    grid-area: exp;
+  #btn-open-inspector {
+    grid-area: inspector;
+    justify-self: end;
+  }
+  #btn-plan-menu {
+    grid-area: menu;
     justify-self: end;
   }
   /* Slightly larger touch targets than the desktop size. */

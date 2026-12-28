@@ -2,15 +2,19 @@ import {
   ActionIcon,
   Button,
   Group,
+  Menu,
   SegmentedControl,
   Select,
   Text,
   ThemeIcon,
 } from "@mantine/core";
 import {
+  Box,
   Download,
+  Gauge,
   LayoutGrid,
   Moon,
+  MoreVertical,
   Redo2,
   ShoppingBag,
   Sparkles,
@@ -36,6 +40,8 @@ interface TopBarProps {
   onOpenShopping: () => void;
   onExportJson: () => void;
   onImportJson: () => void;
+  onOpenCatalog: () => void;
+  onOpenInspector: () => void;
 }
 
 export function TopBar({
@@ -53,6 +59,8 @@ export function TopBar({
   onOpenShopping,
   onExportJson,
   onImportJson,
+  onOpenCatalog,
+  onOpenInspector,
 }: TopBarProps) {
   return (
     <header className="topbar">
@@ -146,21 +154,46 @@ export function TopBar({
           <span className="hide-sm">Auto-Arrange</span>
         </Button>
         <ActionIcon
-          id="btn-import-json"
-          onClick={onImportJson}
-          title="Import plan JSON"
-          aria-label="Import plan JSON"
+          id="btn-open-catalog"
+          className="mobile-only"
+          onClick={onOpenCatalog}
+          title="Open catalog"
+          aria-label="Open catalog"
         >
-          <Upload size={14} />
+          <Box size={15} />
         </ActionIcon>
         <ActionIcon
-          id="btn-export-json"
-          onClick={onExportJson}
-          title="Export plan JSON"
-          aria-label="Export plan JSON"
+          id="btn-open-inspector"
+          className="mobile-only"
+          onClick={onOpenInspector}
+          title="Open inspector"
+          aria-label="Open inspector"
         >
-          <Download size={14} />
+          <Gauge size={15} />
         </ActionIcon>
+        <Menu position="bottom-end" shadow="md" width={190}>
+          <Menu.Target>
+            <ActionIcon id="btn-plan-menu" title="Plan file" aria-label="Plan file menu">
+              <MoreVertical size={15} />
+            </ActionIcon>
+          </Menu.Target>
+          <Menu.Dropdown>
+            <Menu.Item
+              id="btn-import-json"
+              leftSection={<Upload size={14} />}
+              onClick={onImportJson}
+            >
+              Import plan JSON
+            </Menu.Item>
+            <Menu.Item
+              id="btn-export-json"
+              leftSection={<Download size={14} />}
+              onClick={onExportJson}
+            >
+              Export plan JSON
+            </Menu.Item>
+          </Menu.Dropdown>
+        </Menu>
         <Button
           id="btn-shopping-list"
           color="dark"

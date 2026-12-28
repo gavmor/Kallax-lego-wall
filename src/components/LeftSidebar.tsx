@@ -1,4 +1,5 @@
 import {
+  Accordion,
   Badge,
   Button,
   ColorSwatch,
@@ -344,135 +345,146 @@ export function LeftSidebar({
               })}
             </SimpleGrid>
 
-            <div className="tip-card">
-              <div>
-                <Text size="sm" fw={600}>
-                  Real Kallax Inner Dimensions
-                </Text>
-                <Text size="xs" c="dimmed">
-                  Every cubby is modeled at <strong>33.5 × 33.5 × 39 cm</strong> (13⅛" × 13⅛" ×
-                  15⅜") with 4.2 cm outer frames and 1.4 cm inner dividers.
-                </Text>
-              </div>
-            </div>
+            <Accordion variant="separated">
+              <Accordion.Item value="dims">
+                <Accordion.Control>Real Kallax inner dimensions</Accordion.Control>
+                <Accordion.Panel>
+                  <Text size="xs" c="dimmed">
+                    Every cubby is modeled at <strong>33.5 × 33.5 × 39 cm</strong> (13⅛" × 13⅛" ×
+                    15⅜") with 4.2 cm outer frames and 1.4 cm inner dividers.
+                  </Text>
+                </Accordion.Panel>
+              </Accordion.Item>
+            </Accordion>
           </Stack>
         </ScrollArea>
       )}
 
       {tab === "wall" && (
         <ScrollArea className="sidebar-scroll" type="hover">
-          <Stack gap="sm" p="sm">
-            <SectionLabel>Wall dimensions</SectionLabel>
-            <Group grow align="flex-start">
-              <NumberInput
-                id="wall-width"
-                label={
-                  <>
-                    Width{" "}
-                    <Text span ff="monospace" size="xs">
-                      {formatLength(state.wall.widthCm, measurementUnit)}
+          <Accordion multiple defaultValue={["dimensions", "paint"]} variant="separated" p="sm">
+            <Accordion.Item value="dimensions">
+              <Accordion.Control>Wall dimensions</Accordion.Control>
+              <Accordion.Panel>
+                <Stack gap="sm">
+                  <Group grow align="flex-start">
+                    <NumberInput
+                      id="wall-width"
+                      label={
+                        <>
+                          Width{" "}
+                          <Text span ff="monospace" size="xs">
+                            {formatLength(state.wall.widthCm, measurementUnit)}
+                          </Text>
+                        </>
+                      }
+                      min={120}
+                      max={700}
+                      step={5}
+                      value={state.wall.widthCm}
+                      onChange={(value) =>
+                        onUpdateWall({
+                          widthCm: Math.max(120, Math.min(700, Number(value) || 300)),
+                        })
+                      }
+                    />
+                    <NumberInput
+                      id="wall-height"
+                      label={
+                        <>
+                          Height{" "}
+                          <Text span ff="monospace" size="xs">
+                            {formatLength(state.wall.heightCm, measurementUnit)}
+                          </Text>
+                        </>
+                      }
+                      min={180}
+                      max={400}
+                      step={5}
+                      value={state.wall.heightCm}
+                      onChange={(value) =>
+                        onUpdateWall({
+                          heightCm: Math.max(180, Math.min(400, Number(value) || 245)),
+                        })
+                      }
+                    />
+                  </Group>
+                  <Stack gap={4}>
+                    <Text size="sm" fw={500}>
+                      Baseboard height{" "}
+                      <Text span ff="monospace" size="xs">
+                        {formatLength(state.wall.baseboardHeightCm, measurementUnit)}
+                      </Text>
                     </Text>
-                  </>
-                }
-                min={120}
-                max={700}
-                step={5}
-                value={state.wall.widthCm}
-                onChange={(value) =>
-                  onUpdateWall({
-                    widthCm: Math.max(120, Math.min(700, Number(value) || 300)),
-                  })
-                }
-              />
-              <NumberInput
-                id="wall-height"
-                label={
-                  <>
-                    Height{" "}
-                    <Text span ff="monospace" size="xs">
-                      {formatLength(state.wall.heightCm, measurementUnit)}
-                    </Text>
-                  </>
-                }
-                min={180}
-                max={400}
-                step={5}
-                value={state.wall.heightCm}
-                onChange={(value) =>
-                  onUpdateWall({
-                    heightCm: Math.max(180, Math.min(400, Number(value) || 245)),
-                  })
-                }
-              />
-            </Group>
+                    <Slider
+                      id="wall-baseboard"
+                      min={0}
+                      max={24}
+                      step={1}
+                      value={state.wall.baseboardHeightCm}
+                      onChange={(value) => onUpdateWall({ baseboardHeightCm: value })}
+                    />
+                  </Stack>
+                </Stack>
+              </Accordion.Panel>
+            </Accordion.Item>
 
-            <Stack gap={4}>
-              <Text size="sm" fw={500}>
-                Baseboard height{" "}
-                <Text span ff="monospace" size="xs">
-                  {formatLength(state.wall.baseboardHeightCm, measurementUnit)}
-                </Text>
-              </Text>
-              <Slider
-                id="wall-baseboard"
-                min={0}
-                max={24}
-                step={1}
-                value={state.wall.baseboardHeightCm}
-                onChange={(value) => onUpdateWall({ baseboardHeightCm: value })}
-              />
-            </Stack>
+            <Accordion.Item value="paint">
+              <Accordion.Control>Wall paint tone</Accordion.Control>
+              <Accordion.Panel>
+                <SimpleGrid cols={3} spacing={6}>
+                  {WALL_PAINT_LIST.map((paint) => (
+                    <Button
+                      key={paint.id}
+                      size="compact-xs"
+                      variant={state.wall.paintId === paint.id ? "light" : "default"}
+                      onClick={() => onUpdateWall({ paintId: paint.id })}
+                      leftSection={
+                        <ColorSwatch size={12} color={paint.surface} withShadow={false} />
+                      }
+                    >
+                      {paint.name.split(" ")[0]}
+                    </Button>
+                  ))}
+                </SimpleGrid>
+              </Accordion.Panel>
+            </Accordion.Item>
 
-            <Divider />
-
-            <SectionLabel>Wall paint tone</SectionLabel>
-            <SimpleGrid cols={3} spacing={6}>
-              {WALL_PAINT_LIST.map((p) => (
-                <Button
-                  key={p.id}
-                  size="compact-xs"
-                  variant={state.wall.paintId === p.id ? "light" : "default"}
-                  onClick={() => onUpdateWall({ paintId: p.id })}
-                  leftSection={<ColorSwatch size={12} color={p.surface} withShadow={false} />}
-                >
-                  {p.name.split(" ")[0]}
-                </Button>
-              ))}
-            </SimpleGrid>
-
-            <Divider />
-
-            <SectionLabel>LED strip temperature</SectionLabel>
-            <SegmentedControl
-              fullWidth
-              value={state.wall.ledWarmth}
-              onChange={(value) => onUpdateWall({ ledWarmth: value as LedWarmth })}
-              data={[
-                { value: "warm", label: "2700K Warm" },
-                { value: "soft-amber", label: "2200K Amber" },
-                { value: "neutral", label: "4000K Crisp" },
-              ]}
-            />
-
-            <Divider />
-
-            <SectionLabel>Canvas guides</SectionLabel>
-            <Switch
-              label="Show dimensions"
-              checked={state.wall.showDimensions}
-              onChange={(e) => onUpdateWall({ showDimensions: e.currentTarget.checked })}
-            />
-            <Switch
-              label="Center symmetry line"
-              checked={state.wall.showCenterGuide}
-              onChange={(e) => onUpdateWall({ showCenterGuide: e.currentTarget.checked })}
-            />
-            <Switch
-              label="Night LED lighting preview"
-              checked={state.wall.nightPreview}
-              onChange={(e) => onUpdateWall({ nightPreview: e.currentTarget.checked })}
-            />
-          </Stack>
+            <Accordion.Item value="lighting">
+              <Accordion.Control>LED &amp; canvas guides</Accordion.Control>
+              <Accordion.Panel>
+                <Stack gap="sm">
+                  <SectionLabel>LED strip temperature</SectionLabel>
+                  <SegmentedControl
+                    fullWidth
+                    value={state.wall.ledWarmth}
+                    onChange={(value) => onUpdateWall({ ledWarmth: value as LedWarmth })}
+                    data={[
+                      { value: "warm", label: "2700K Warm" },
+                      { value: "soft-amber", label: "2200K Amber" },
+                      { value: "neutral", label: "4000K Crisp" },
+                    ]}
+                  />
+                  <Divider />
+                  <Switch
+                    label="Show dimensions"
+                    checked={state.wall.showDimensions}
+                    onChange={(e) => onUpdateWall({ showDimensions: e.currentTarget.checked })}
+                  />
+                  <Switch
+                    label="Center symmetry line"
+                    checked={state.wall.showCenterGuide}
+                    onChange={(e) => onUpdateWall({ showCenterGuide: e.currentTarget.checked })}
+                  />
+                  <Switch
+                    label="Night LED lighting preview"
+                    checked={state.wall.nightPreview}
+                    onChange={(e) => onUpdateWall({ nightPreview: e.currentTarget.checked })}
+                  />
+                </Stack>
+              </Accordion.Panel>
+            </Accordion.Item>
+          </Accordion>
         </ScrollArea>
       )}
     </aside>

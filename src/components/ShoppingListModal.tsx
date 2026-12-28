@@ -1,10 +1,20 @@
-import { Alert, Badge, Button, Group, Modal, SimpleGrid, Stack, Table, Text } from "@mantine/core";
+import {
+  Accordion,
+  Alert,
+  Badge,
+  Button,
+  Group,
+  Modal,
+  SimpleGrid,
+  Stack,
+  Table,
+  Text,
+} from "@mantine/core";
 import { Check, Copy, Download, ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { buildShoppingList, exportShoppingListMarkdown } from "../engine/shoppingList.ts";
 import { formatLength } from "../engine/units.ts";
 import type { MeasurementUnit, PlannerState } from "../types/planner.ts";
-import { SectionLabel } from "./LeftSidebar.tsx";
 
 interface ShoppingListModalProps {
   state: PlannerState;
@@ -81,131 +91,141 @@ export function ShoppingListModal({
           ))}
         </SimpleGrid>
 
-        <Stack gap={8}>
-          <SectionLabel>Shopping List</SectionLabel>
-          <Table.ScrollContainer minWidth={420}>
-            <Table striped highlightOnHover>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th w={52}>Qty</Table.Th>
-                  <Table.Th>Item</Table.Th>
-                  <Table.Th w={120}>Category</Table.Th>
-                  <Table.Th w={92} ta="right">
-                    Est. Price
-                  </Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {summary.items.map((item) => (
-                  <Table.Tr key={item.id}>
-                    <Table.Td ff="monospace" fw={700}>
-                      {item.quantity}×
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm" fw={600}>
-                        {item.name}
-                      </Text>
-                      <Text size="xs" c="dimmed">
-                        {item.detail}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm" c="dimmed">
-                        {item.category}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td ff="monospace" ta="right">
-                      {item.totalPriceUsd > 0 ? `$${item.totalPriceUsd.toFixed(2)}` : "Included"}
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-                {summary.items.length === 0 && (
-                  <Table.Tr>
-                    <Table.Td colSpan={4}>
-                      <Text size="sm" c="dimmed" ta="center">
-                        Add a Kallax unit to generate a shopping list.
-                      </Text>
-                    </Table.Td>
-                  </Table.Tr>
-                )}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
-        </Stack>
+        <Accordion multiple defaultValue={["shopping", "placement"]} variant="separated">
+          <Accordion.Item value="shopping">
+            <Accordion.Control>Shopping list</Accordion.Control>
+            <Accordion.Panel>
+              <Stack gap="sm">
+                <Table.ScrollContainer minWidth={420}>
+                  <Table striped highlightOnHover>
+                    <Table.Thead>
+                      <Table.Tr>
+                        <Table.Th w={52}>Qty</Table.Th>
+                        <Table.Th>Item</Table.Th>
+                        <Table.Th w={120}>Category</Table.Th>
+                        <Table.Th w={92} ta="right">
+                          Est. Price
+                        </Table.Th>
+                      </Table.Tr>
+                    </Table.Thead>
+                    <Table.Tbody>
+                      {summary.items.map((item) => (
+                        <Table.Tr key={item.id}>
+                          <Table.Td ff="monospace" fw={700}>
+                            {item.quantity}×
+                          </Table.Td>
+                          <Table.Td>
+                            <Text size="sm" fw={600}>
+                              {item.name}
+                            </Text>
+                            <Text size="xs" c="dimmed">
+                              {item.detail}
+                            </Text>
+                          </Table.Td>
+                          <Table.Td>
+                            <Text size="sm" c="dimmed">
+                              {item.category}
+                            </Text>
+                          </Table.Td>
+                          <Table.Td ff="monospace" ta="right">
+                            {item.totalPriceUsd > 0
+                              ? `$${item.totalPriceUsd.toFixed(2)}`
+                              : "Included"}
+                          </Table.Td>
+                        </Table.Tr>
+                      ))}
+                      {summary.items.length === 0 && (
+                        <Table.Tr>
+                          <Table.Td colSpan={4}>
+                            <Text size="sm" c="dimmed" ta="center">
+                              Add a Kallax unit to generate a shopping list.
+                            </Text>
+                          </Table.Td>
+                        </Table.Tr>
+                      )}
+                    </Table.Tbody>
+                  </Table>
+                </Table.ScrollContainer>
+              </Stack>
 
-        <Alert
-          color="orange"
-          variant="light"
-          icon={<ShieldAlert size={16} />}
-          title="Wall Anchoring & Safety Checklist"
-        >
-          <Text size="xs">
-            Anchor all tall and floating units with at least{" "}
-            <strong>{summary.anchorBracketsNeeded} bracket points</strong>. Locate wall studs
-            (typically 40.6 cm / 16" OC) or use rated snap-toggle drywall anchors. Note: IKEA price
-            estimates are approximate and vary by region.
-          </Text>
-        </Alert>
+              <Alert
+                color="orange"
+                variant="light"
+                icon={<ShieldAlert size={16} />}
+                title="Wall Anchoring & Safety Checklist"
+              >
+                <Text size="xs">
+                  Anchor all tall and floating units with at least{" "}
+                  <strong>{summary.anchorBracketsNeeded} bracket points</strong>. Locate wall studs
+                  (typically 40.6 cm / 16" OC) or use rated snap-toggle drywall anchors. Note: IKEA
+                  price estimates are approximate and vary by region.
+                </Text>
+              </Alert>
+            </Accordion.Panel>
+          </Accordion.Item>
 
-        <Stack gap={8}>
-          <SectionLabel>Placement Checklist</SectionLabel>
-          <Table.ScrollContainer minWidth={420}>
-            <Table striped highlightOnHover>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th w={76}>Set #</Table.Th>
-                  <Table.Th>Set</Table.Th>
-                  <Table.Th>Assigned Location</Table.Th>
-                  <Table.Th w={108}>Fit</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {summary.placements.map((p) => (
-                  <Table.Tr key={p.setId}>
-                    <Table.Td ff="monospace">
-                      <Text size="sm" c="dimmed">
-                        {p.setNumber}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm" fw={600}>
-                        {p.setName}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm" c="dimmed">
-                        {p.location}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Badge
-                        size="xs"
-                        color={
-                          p.severity === "perfect"
-                            ? "green"
-                            : p.severity === "too-large" || p.severity === "blocked"
-                              ? "red"
-                              : "yellow"
-                        }
-                      >
-                        {p.fitLabel}
-                      </Badge>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-                {summary.placements.length === 0 && (
-                  <Table.Tr>
-                    <Table.Td colSpan={4}>
-                      <Text size="sm" c="dimmed" ta="center">
-                        No Lego sets placed on the wall yet.
-                      </Text>
-                    </Table.Td>
-                  </Table.Tr>
-                )}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
-        </Stack>
+          <Accordion.Item value="placement">
+            <Accordion.Control>Placement checklist</Accordion.Control>
+            <Accordion.Panel>
+              <Table.ScrollContainer minWidth={420}>
+                <Table striped highlightOnHover>
+                  <Table.Thead>
+                    <Table.Tr>
+                      <Table.Th w={76}>Set #</Table.Th>
+                      <Table.Th>Set</Table.Th>
+                      <Table.Th>Assigned Location</Table.Th>
+                      <Table.Th w={108}>Fit</Table.Th>
+                    </Table.Tr>
+                  </Table.Thead>
+                  <Table.Tbody>
+                    {summary.placements.map((p) => (
+                      <Table.Tr key={p.setId}>
+                        <Table.Td ff="monospace">
+                          <Text size="sm" c="dimmed">
+                            {p.setNumber}
+                          </Text>
+                        </Table.Td>
+                        <Table.Td>
+                          <Text size="sm" fw={600}>
+                            {p.setName}
+                          </Text>
+                        </Table.Td>
+                        <Table.Td>
+                          <Text size="sm" c="dimmed">
+                            {p.location}
+                          </Text>
+                        </Table.Td>
+                        <Table.Td>
+                          <Badge
+                            size="xs"
+                            color={
+                              p.severity === "perfect"
+                                ? "green"
+                                : p.severity === "too-large" || p.severity === "blocked"
+                                  ? "red"
+                                  : "yellow"
+                            }
+                          >
+                            {p.fitLabel}
+                          </Badge>
+                        </Table.Td>
+                      </Table.Tr>
+                    ))}
+                    {summary.placements.length === 0 && (
+                      <Table.Tr>
+                        <Table.Td colSpan={4}>
+                          <Text size="sm" c="dimmed" ta="center">
+                            No Lego sets placed on the wall yet.
+                          </Text>
+                        </Table.Td>
+                      </Table.Tr>
+                    )}
+                  </Table.Tbody>
+                </Table>
+              </Table.ScrollContainer>
+            </Accordion.Panel>
+          </Accordion.Item>
+        </Accordion>
 
         <Group justify="space-between">
           <Button
