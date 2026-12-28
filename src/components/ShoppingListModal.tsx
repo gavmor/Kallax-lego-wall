@@ -1,8 +1,10 @@
-import { Check, Copy, Download, ShieldAlert, X } from "lucide-react";
+import { Alert, Badge, Button, Group, Modal, SimpleGrid, Stack, Table, Text } from "@mantine/core";
+import { Check, Copy, Download, ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { buildShoppingList, exportShoppingListMarkdown } from "../engine/shoppingList.ts";
 import { formatLength } from "../engine/units.ts";
 import type { MeasurementUnit, PlannerState } from "../types/planner.ts";
+import { SectionLabel } from "./LeftSidebar.tsx";
 
 interface ShoppingListModalProps {
   state: PlannerState;
@@ -45,166 +47,179 @@ export function ShoppingListModal({
   };
 
   return (
-    <div
-      className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="shop-title"
-      onClick={onClose}
+    <Modal
+      opened
+      onClose={onClose}
+      size="lg"
+      title={
+        <div>
+          <Text fw={700}>IKEA Shopping &amp; Build Sheet</Text>
+          <Text size="xs" c="dimmed">
+            {state.name} · {formatLength(state.wall.widthCm, measurementUnit)} ×{" "}
+            {formatLength(state.wall.heightCm, measurementUnit)} wall
+          </Text>
+        </div>
+      }
     >
-      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <div>
-            <h2 id="shop-title" className="modal-title">
-              IKEA Shopping &amp; Build Sheet
-            </h2>
-            <p className="modal-sub">
-              {state.name} · {formatLength(state.wall.widthCm, measurementUnit)} ×{" "}
-              {formatLength(state.wall.heightCm, measurementUnit)} wall
-            </p>
-          </div>
-          <button type="button" className="btn btn-icon" onClick={onClose} aria-label="Close">
-            <X size={16} />
-          </button>
-        </div>
+      <Stack gap="md">
+        <SimpleGrid cols={3} spacing="xs">
+          {(
+            [
+              [`$${summary.totalEstimateUsd.toFixed(0)}`, "Est. IKEA & LED subtotal (USD)"],
+              [`${state.units.length}`, "Kallax units"],
+              [`${summary.placements.length}`, "Mapped Lego sets"],
+            ] as Array<[string, string]>
+          ).map(([value, label]) => (
+            <div key={label} className="summary-stat">
+              <Text fw={700} size="lg">
+                {value}
+              </Text>
+              <Text size="xs" c="dimmed">
+                {label}
+              </Text>
+            </div>
+          ))}
+        </SimpleGrid>
 
-        <div className="modal-body">
-          <div className="summary-strip">
-            <div className="summary-stat">
-              <div className="summary-stat-val">${summary.totalEstimateUsd.toFixed(0)}</div>
-              <div className="summary-stat-label">Est. IKEA &amp; LED subtotal (USD)</div>
-            </div>
-            <div className="summary-stat">
-              <div className="summary-stat-val">{state.units.length}</div>
-              <div className="summary-stat-label">Kallax units</div>
-            </div>
-            <div className="summary-stat">
-              <div className="summary-stat-val">{summary.placements.length}</div>
-              <div className="summary-stat-label">Mapped Lego sets</div>
-            </div>
-          </div>
-
-          <div>
-            <h3 className="section-label" style={{ marginBottom: 8 }}>
-              Shopping List
-            </h3>
-            <div className="table-wrap">
-              <table className="spec-table">
-                <thead>
-                  <tr>
-                    <th style={{ width: 52 }}>Qty</th>
-                    <th>Item</th>
-                    <th style={{ width: 120 }}>Category</th>
-                    <th style={{ width: 92, textAlign: "right" }}>Est. Price</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {summary.items.map((item) => (
-                    <tr key={item.id}>
-                      <td className="mono" style={{ fontWeight: 700 }}>
-                        {item.quantity}×
-                      </td>
-                      <td>
-                        <div style={{ fontWeight: 600 }}>{item.name}</div>
-                        <div style={{ fontSize: 11, color: "var(--ink-muted)" }}>{item.detail}</div>
-                      </td>
-                      <td style={{ color: "var(--ink-secondary)" }}>{item.category}</td>
-                      <td className="mono" style={{ textAlign: "right" }}>
-                        {item.totalPriceUsd > 0 ? `$${item.totalPriceUsd.toFixed(2)}` : "Included"}
-                      </td>
-                    </tr>
-                  ))}
-                  {summary.items.length === 0 && (
-                    <tr>
-                      <td colSpan={4} style={{ textAlign: "center", color: "var(--ink-muted)" }}>
+        <Stack gap={8}>
+          <SectionLabel>Shopping List</SectionLabel>
+          <Table.ScrollContainer minWidth={420}>
+            <Table striped highlightOnHover>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th w={52}>Qty</Table.Th>
+                  <Table.Th>Item</Table.Th>
+                  <Table.Th w={120}>Category</Table.Th>
+                  <Table.Th w={92} ta="right">
+                    Est. Price
+                  </Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {summary.items.map((item) => (
+                  <Table.Tr key={item.id}>
+                    <Table.Td ff="monospace" fw={700}>
+                      {item.quantity}×
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm" fw={600}>
+                        {item.name}
+                      </Text>
+                      <Text size="xs" c="dimmed">
+                        {item.detail}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm" c="dimmed">
+                        {item.category}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td ff="monospace" ta="right">
+                      {item.totalPriceUsd > 0 ? `$${item.totalPriceUsd.toFixed(2)}` : "Included"}
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+                {summary.items.length === 0 && (
+                  <Table.Tr>
+                    <Table.Td colSpan={4}>
+                      <Text size="sm" c="dimmed" ta="center">
                         Add a Kallax unit to generate a shopping list.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                      </Text>
+                    </Table.Td>
+                  </Table.Tr>
+                )}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
+        </Stack>
 
-          <div className="tip-card warn">
-            <ShieldAlert
-              size={16}
-              style={{ flexShrink: 0, marginTop: 1, color: "var(--status-overhang)" }}
-            />
-            <div>
-              <div className="tip-title">Wall Anchoring &amp; Safety Checklist</div>
-              <div className="tip-detail">
-                Anchor all tall and floating units with at least{" "}
-                <strong>{summary.anchorBracketsNeeded} bracket points</strong>. Locate wall studs
-                (typically 40.6 cm / 16" OC) or use rated snap-toggle drywall anchors. Note: IKEA
-                price estimates are approximate and vary by region.
-              </div>
-            </div>
-          </div>
+        <Alert
+          color="orange"
+          variant="light"
+          icon={<ShieldAlert size={16} />}
+          title="Wall Anchoring & Safety Checklist"
+        >
+          <Text size="xs">
+            Anchor all tall and floating units with at least{" "}
+            <strong>{summary.anchorBracketsNeeded} bracket points</strong>. Locate wall studs
+            (typically 40.6 cm / 16" OC) or use rated snap-toggle drywall anchors. Note: IKEA price
+            estimates are approximate and vary by region.
+          </Text>
+        </Alert>
 
-          <div>
-            <h3 className="section-label" style={{ marginBottom: 8 }}>
-              Placement Checklist
-            </h3>
-            <div className="table-wrap">
-              <table className="spec-table">
-                <thead>
-                  <tr>
-                    <th style={{ width: 76 }}>Set #</th>
-                    <th>Set</th>
-                    <th>Assigned Location</th>
-                    <th style={{ width: 108 }}>Fit</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {summary.placements.map((p) => (
-                    <tr key={p.setId}>
-                      <td className="mono" style={{ color: "var(--ink-muted)" }}>
+        <Stack gap={8}>
+          <SectionLabel>Placement Checklist</SectionLabel>
+          <Table.ScrollContainer minWidth={420}>
+            <Table striped highlightOnHover>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th w={76}>Set #</Table.Th>
+                  <Table.Th>Set</Table.Th>
+                  <Table.Th>Assigned Location</Table.Th>
+                  <Table.Th w={108}>Fit</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {summary.placements.map((p) => (
+                  <Table.Tr key={p.setId}>
+                    <Table.Td ff="monospace">
+                      <Text size="sm" c="dimmed">
                         {p.setNumber}
-                      </td>
-                      <td style={{ fontWeight: 600 }}>{p.setName}</td>
-                      <td style={{ color: "var(--ink-secondary)" }}>{p.location}</td>
-                      <td>
-                        <span
-                          className={`mini-pill ${
-                            p.severity === "perfect"
-                              ? "placed"
-                              : p.severity === "too-large" || p.severity === "blocked"
-                                ? "err"
-                                : "warn"
-                          }`}
-                        >
-                          {p.fitLabel}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                  {summary.placements.length === 0 && (
-                    <tr>
-                      <td colSpan={4} style={{ textAlign: "center", color: "var(--ink-muted)" }}>
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm" fw={600}>
+                        {p.setName}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm" c="dimmed">
+                        {p.location}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Badge
+                        size="xs"
+                        color={
+                          p.severity === "perfect"
+                            ? "green"
+                            : p.severity === "too-large" || p.severity === "blocked"
+                              ? "red"
+                              : "yellow"
+                        }
+                      >
+                        {p.fitLabel}
+                      </Badge>
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+                {summary.placements.length === 0 && (
+                  <Table.Tr>
+                    <Table.Td colSpan={4}>
+                      <Text size="sm" c="dimmed" ta="center">
                         No Lego sets placed on the wall yet.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+                      </Text>
+                    </Table.Td>
+                  </Table.Tr>
+                )}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
+        </Stack>
 
-        <div className="modal-footer">
-          <button type="button" className="btn" onClick={handleCopyMarkdown}>
-            {copied ? <Check size={14} /> : <Copy size={14} />}
-            <span>{copied ? "Copied!" : "Copy Markdown"}</span>
-          </button>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button type="button" className="btn btn-primary" onClick={handleDownloadMd}>
-              <Download size={14} />
-              <span>Download Build Sheet</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+        <Group justify="space-between">
+          <Button
+            variant="default"
+            onClick={handleCopyMarkdown}
+            leftSection={copied ? <Check size={14} /> : <Copy size={14} />}
+          >
+            {copied ? "Copied!" : "Copy Markdown"}
+          </Button>
+          <Button color="dark" onClick={handleDownloadMd} leftSection={<Download size={14} />}>
+            Download Build Sheet
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
   );
 }

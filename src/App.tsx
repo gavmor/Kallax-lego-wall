@@ -1,3 +1,4 @@
+import { notifications } from "@mantine/notifications";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CustomSetModal } from "./components/CustomSetModal.tsx";
 import { LeftSidebar } from "./components/LeftSidebar.tsx";
@@ -66,14 +67,10 @@ export function App() {
   const [draggingSetId, setDraggingSetId] = useState<string | null>(null);
   const [showShoppingModal, setShowShoppingModal] = useState(false);
   const [customSetModalMode, setCustomSetModalMode] = useState<"single" | "csv" | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const toastTimerRef = useRef<number | null>(null);
 
   const notify = useCallback((msg: string) => {
-    setToast(msg);
-    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 2400);
+    notifications.show({ message: msg, autoClose: 2400, withCloseButton: false });
   }, []);
 
   // Persist automatically to localStorage
@@ -634,12 +631,6 @@ export function App() {
           e.target.value = "";
         }}
       />
-
-      {toast && (
-        <div className="toast" role="status" aria-live="polite">
-          {toast}
-        </div>
-      )}
     </div>
   );
 }
