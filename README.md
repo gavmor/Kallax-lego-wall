@@ -9,7 +9,7 @@ Plan a balanced, wall-worthy Lego display using real-world **IKEA Kallax** dimen
 - **Language:** `TypeScript` (strict `tsc -b`)
 - **Lint & Format:** `Oxc` (`oxlint` + `oxfmt`)
 - **Tests:** `Vitest`
-- **UI:** React 19 + vanilla CSS design system (warm Scandinavian studio palette)
+- **UI:** React 19 + Mantine (themed to the warm Scandinavian studio palette in `src/theme.ts`); custom CSS in `src/index.css` covers only layout and the wall canvas
 
 ## Features
 

@@ -1,4 +1,15 @@
-import { Maximize2, Minus, Plus } from "lucide-react";
+import { ActionIcon, Badge, Button, Group, Paper, Text, Tooltip } from "@mantine/core";
+import {
+  ArrowUpToLine,
+  Check,
+  Layers,
+  Maximize2,
+  Minus,
+  Plus,
+  RotateCw,
+  SlidersHorizontal,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent, PointerEvent as ReactPointerEvent } from "react";
 import {
@@ -18,6 +29,7 @@ import {
   evaluatePlacedSet,
   evaluateSetInCubby,
   evaluateSetOnTop,
+  findNearestNonOverlappingX,
   unitsOverlap,
 } from "../engine/fit.ts";
 import { formatLength } from "../engine/units.ts";
@@ -46,6 +58,12 @@ interface WallCanvasProps {
   onMoveUnit: (unitId: string, xCm: number, yCm: number, commit?: boolean) => void;
   onPlaceSet: (setId: string, target: PlacedTarget) => void;
   onDragSetEnd: () => void;
+  onRotateUnit: (unitId: string) => void;
+  onToggleUnitBase: (unitId: string) => void;
+  onDeleteUnit: (unitId: string) => void;
+  onMoveSetToTop: (setId: string) => void;
+  onRemovePlacedSet: (setId: string) => void;
+  onOpenInspector?: () => void;
 }
 
 const LED_COLORS = {
@@ -72,11 +90,25 @@ const SEVERITY_COLORS: Record<FitSeverity, string> = {
 
 interface ActiveUnitDrag {
   unitId: string;
+  pointerId: number;
   startClientX: number;
   startClientY: number;
   originXCm: number;
   originYCm: number;
   moved: boolean;
+}
+
+interface SnapGuide {
+  xCm: number;
+  flush: boolean;
+}
+
+interface BlockedGhost {
+  attemptedXCm: number;
+  validXCm: number;
+  yCm: number;
+  widthCm: number;
+  frameHeightCm: number;
 }
 
 interface HoverTarget {
@@ -94,15 +126,23 @@ export function WallCanvas({
   onMoveUnit,
   onPlaceSet,
   onDragSetEnd,
+  onRotateUnit,
+  onToggleUnitBase,
+  onDeleteUnit,
+  onMoveSetToTop,
+  onRemovePlacedSet,
+  onOpenInspector,
 }: WallCanvasProps) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const justDraggedRef = useRef(false);
   const [pxPerCm, setPxPerCm] = useState(2.2);
   const [autoFit, setAutoFit] = useState(true);
   const [unitDrag, setUnitDrag] = useState<ActiveUnitDrag | null>(null);
   const [hoverTarget, setHoverTarget] = useState<HoverTarget | null>(null);
   const [internalDragSetId, setInternalDragSetId] = useState<string | null>(null);
-  const [snapGuideX, setSnapGuideX] = useState<number | null>(null);
+  const [snapGuide, setSnapGuide] = useState<SnapGuide | null>(null);
+  const [blockedGhost, setBlockedGhost] = useState<BlockedGhost | null>(null);
 
   const activeSetId = draggingSetId ?? internalDragSetId;
   const wallPaint = WALL_PAINTS[state.wall.paintId];
@@ -128,7 +168,7 @@ export function WallCanvas({
   const svgWidth = Math.round(state.wall.widthCm * pxPerCm);
   const svgHeight = Math.round(state.wall.heightCm * pxPerCm);
 
-  // Overlapping units check
+  // Overlapping units check (kept for legacy imported JSON plans)
   const overlappingUnitIds = useMemo(() => {
     const set = new Set<string>();
     for (let i = 0; i < state.units.length; i++) {
@@ -145,10 +185,11 @@ export function WallCanvas({
   // Helper: SVG Y from floor-based cm coordinate
   const yFromFloor = (floorYCm: number) => state.wall.heightCm - floorYCm;
 
-  // Unit drag listeners
+  // Unit drag listeners (with pointerId guard, pointercancel/blur cleanup, and hard non-overlap)
   useEffect(() => {
     if (!unitDrag) return;
     const handleMove = (e: PointerEvent) => {
+      if (e.pointerId !== unitDrag.pointerId) return;
       const dxCm = (e.clientX - unitDrag.startClientX) / pxPerCm;
       const dyCm = (unitDrag.startClientY - e.clientY) / pxPerCm;
       const unit = state.units.find((u) => u.id === unitDrag.unitId);
@@ -169,65 +210,118 @@ export function WallCanvas({
       nextX = Math.max(0, Math.min(state.wall.widthCm - dims.widthCm, nextX));
       nextY = Math.max(dims.legHeightCm, Math.min(state.wall.heightCm - dims.frameHeightCm, nextY));
 
-      // Smart horizontal snapping (wall center, adjacent units, 2 cm grid)
+      // Smart horizontal snapping (adjacent flush 0 cm, 2 cm breathing gap, wall center)
       let snappedX = Math.round(nextX);
-      let guide: number | null = null;
+      let guide: SnapGuide | null = null;
       const snapThreshold = 4.5;
 
-      const centerWall = state.wall.widthCm / 2;
-      if (Math.abs(nextX + dims.widthCm / 2 - centerWall) < snapThreshold) {
-        snappedX = centerWall - dims.widthCm / 2;
-        guide = centerWall;
-      }
-
-      if (guide === null) {
-        for (const other of state.units) {
-          if (other.id === unit.id) continue;
-          const od = getUnitDimensions(other);
-          const otherLeft = other.xCm;
-          const otherRight = other.xCm + od.widthCm;
-          if (Math.abs(nextX - (otherRight + 2)) < snapThreshold) {
-            snappedX = otherRight + 2;
-            guide = otherRight + 1;
-            break;
-          }
-          if (Math.abs(nextX - otherRight) < snapThreshold) {
-            snappedX = otherRight;
-            guide = otherRight;
-            break;
-          }
-          if (Math.abs(nextX + dims.widthCm - (otherLeft - 2)) < snapThreshold) {
-            snappedX = otherLeft - 2 - dims.widthCm;
-            guide = otherLeft - 1;
-            break;
-          }
-          if (Math.abs(nextX + dims.widthCm - otherLeft) < snapThreshold) {
-            snappedX = otherLeft - dims.widthCm;
-            guide = otherLeft;
-            break;
-          }
+      for (const other of state.units) {
+        if (other.id === unit.id) continue;
+        const od = getUnitDimensions(other);
+        const otherLeft = other.xCm;
+        const otherRight = other.xCm + od.widthCm;
+        if (Math.abs(nextX - otherRight) < snapThreshold) {
+          snappedX = otherRight;
+          guide = { xCm: otherRight, flush: true };
+          break;
+        }
+        if (Math.abs(nextX + dims.widthCm - otherLeft) < snapThreshold) {
+          snappedX = otherLeft - dims.widthCm;
+          guide = { xCm: otherLeft, flush: true };
+          break;
+        }
+        if (Math.abs(nextX - (otherRight + 2)) < snapThreshold) {
+          snappedX = otherRight + 2;
+          guide = { xCm: otherRight + 1, flush: false };
+          break;
+        }
+        if (Math.abs(nextX + dims.widthCm - (otherLeft - 2)) < snapThreshold) {
+          snappedX = otherLeft - 2 - dims.widthCm;
+          guide = { xCm: otherLeft - 1, flush: false };
+          break;
         }
       }
 
-      setSnapGuideX(guide);
+      if (guide === null) {
+        const centerWall = state.wall.widthCm / 2;
+        if (Math.abs(nextX + dims.widthCm / 2 - centerWall) < snapThreshold) {
+          snappedX = centerWall - dims.widthCm / 2;
+          guide = { xCm: centerWall, flush: false };
+        }
+      }
+
+      // Hard 2D collision prevention: never allow units to overlap/hide one another
+      const candidate: KallaxUnitInstance = { ...unit, xCm: snappedX, yCm: nextY };
+      const others = state.units.filter((u) => u.id !== unit.id);
+      const resolved = findNearestNonOverlappingX(candidate, others, state.wall.widthCm);
+
+      let finalX = snappedX;
+      if (resolved) {
+        finalX = resolved.xCm;
+        if (resolved.wasBlocked) {
+          setBlockedGhost({
+            attemptedXCm: Number(nextX.toFixed(1)),
+            validXCm: resolved.xCm,
+            yCm: Number(nextY.toFixed(1)),
+            widthCm: dims.widthCm,
+            frameHeightCm: dims.frameHeightCm,
+          });
+        } else {
+          setBlockedGhost(null);
+        }
+      } else {
+        // Wall has no non-overlapping slot for this drag; keep unit at last valid position
+        finalX = unit.xCm;
+        setBlockedGhost({
+          attemptedXCm: Number(nextX.toFixed(1)),
+          validXCm: unit.xCm,
+          yCm: Number(nextY.toFixed(1)),
+          widthCm: dims.widthCm,
+          frameHeightCm: dims.frameHeightCm,
+        });
+      }
+
+      setSnapGuide(guide);
       if (!unitDrag.moved) setUnitDrag({ ...unitDrag, moved: true });
-      onMoveUnit(unit.id, Number(snappedX.toFixed(1)), Number(nextY.toFixed(1)), false);
+      onMoveUnit(unit.id, Number(finalX.toFixed(1)), Number(nextY.toFixed(1)), false);
     };
 
-    const handleUp = () => {
+    const finishDrag = (commit: boolean, revert = false) => {
       const unit = state.units.find((u) => u.id === unitDrag.unitId);
       if (unit && unitDrag.moved) {
-        onMoveUnit(unit.id, unit.xCm, unit.yCm, true);
+        justDraggedRef.current = true;
+        window.setTimeout(() => {
+          justDraggedRef.current = false;
+        }, 80);
+        if (revert) {
+          onMoveUnit(unit.id, unitDrag.originXCm, unitDrag.originYCm, false);
+        } else if (commit) {
+          onMoveUnit(unit.id, unit.xCm, unit.yCm, true);
+        }
       }
-      setSnapGuideX(null);
+      setSnapGuide(null);
+      setBlockedGhost(null);
       setUnitDrag(null);
+    };
+
+    const handleUp = (e: PointerEvent) => {
+      if (e.pointerId !== unitDrag.pointerId) return;
+      finishDrag(true);
+    };
+
+    const handleCancel = () => {
+      finishDrag(false, true);
     };
 
     window.addEventListener("pointermove", handleMove);
     window.addEventListener("pointerup", handleUp);
+    window.addEventListener("pointercancel", handleCancel);
+    window.addEventListener("blur", handleCancel);
     return () => {
       window.removeEventListener("pointermove", handleMove);
       window.removeEventListener("pointerup", handleUp);
+      window.removeEventListener("pointercancel", handleCancel);
+      window.removeEventListener("blur", handleCancel);
     };
   }, [
     unitDrag,
@@ -244,6 +338,7 @@ export function WallCanvas({
     e.stopPropagation();
     setUnitDrag({
       unitId: unit.id,
+      pointerId: e.pointerId,
       startClientX: e.clientX,
       startClientY: e.clientY,
       originXCm: unit.xCm,
@@ -506,23 +601,34 @@ export function WallCanvas({
           </div>
         </foreignObject>
 
-        {/* Transparent hit rect for reliable clicking & HTML5 drag */}
+        {/* Transparent hit rect for reliable clicking & drag */}
         <rect
           x={x}
           y={y}
           width={drawW}
           height={drawH}
           fill="transparent"
+          style={{ touchAction: "none" }}
           onPointerDown={(e) => {
             e.stopPropagation();
             if (e.button === 0) {
+              const pointerId = e.pointerId;
               setInternalDragSetId(set.id);
               const move = (ev: PointerEvent) => {
+                if (ev.pointerId !== pointerId) return;
                 setHoverTarget(computeDropTarget(ev.clientX, ev.clientY, set.id));
               };
-              const up = (ev: PointerEvent) => {
+              const cleanup = () => {
                 window.removeEventListener("pointermove", move);
                 window.removeEventListener("pointerup", up);
+                window.removeEventListener("pointercancel", cancel);
+                window.removeEventListener("blur", cancel);
+                setHoverTarget(null);
+                setInternalDragSetId(null);
+              };
+              const up = (ev: PointerEvent) => {
+                if (ev.pointerId !== pointerId) return;
+                cleanup();
                 const movedDist = Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY);
                 if (movedDist > 6) {
                   const target = computeDropTarget(ev.clientX, ev.clientY, set.id);
@@ -530,12 +636,15 @@ export function WallCanvas({
                     onPlaceSet(set.id, target.target);
                   }
                 }
-                setHoverTarget(null);
-                setInternalDragSetId(null);
                 onSelect({ kind: "set", setId: set.id });
+              };
+              const cancel = () => {
+                cleanup();
               };
               window.addEventListener("pointermove", move);
               window.addEventListener("pointerup", up);
+              window.addEventListener("pointercancel", cancel);
+              window.addEventListener("blur", cancel);
             }
           }}
         >
@@ -708,24 +817,49 @@ export function WallCanvas({
               fill={night ? "#0d0c0a" : wallPaint.floor}
             />
 
-            {/* Center symmetry guide */}
-            {(state.wall.showCenterGuide || snapGuideX !== null) && (
-              <line
-                x1={snapGuideX ?? state.wall.widthCm / 2}
-                y1="0"
-                x2={snapGuideX ?? state.wall.widthCm / 2}
-                y2={state.wall.heightCm}
-                stroke={
-                  snapGuideX !== null
-                    ? "#b85838"
-                    : night
-                      ? "rgba(244,211,140,0.28)"
-                      : "rgba(184,88,56,0.34)"
-                }
-                strokeWidth="0.9"
-                strokeDasharray="4 3"
-                pointerEvents="none"
-              />
+            {/* Center symmetry / magnetic snap guide */}
+            {(state.wall.showCenterGuide || snapGuide !== null) && (
+              <g pointerEvents="none">
+                <line
+                  x1={snapGuide?.xCm ?? state.wall.widthCm / 2}
+                  y1="0"
+                  x2={snapGuide?.xCm ?? state.wall.widthCm / 2}
+                  y2={state.wall.heightCm}
+                  stroke={
+                    snapGuide?.flush
+                      ? "#346c4c"
+                      : snapGuide !== null
+                        ? "#b85838"
+                        : night
+                          ? "rgba(244,211,140,0.28)"
+                          : "rgba(184,88,56,0.34)"
+                  }
+                  strokeWidth={snapGuide?.flush ? "1.1" : "0.9"}
+                  strokeDasharray={snapGuide?.flush ? "3 2" : "4 3"}
+                />
+                {snapGuide?.flush && (
+                  <g>
+                    <rect
+                      x={Math.max(2, Math.min(state.wall.widthCm - 38, snapGuide.xCm - 18))}
+                      y={14}
+                      width={36}
+                      height={9}
+                      rx={2}
+                      fill="#346c4c"
+                    />
+                    <text
+                      x={Math.max(20, Math.min(state.wall.widthCm - 20, snapGuide.xCm))}
+                      y={20.2}
+                      textAnchor="middle"
+                      fontSize="4.2"
+                      fontWeight="700"
+                      fill="#ffffff"
+                    >
+                      0 cm flush
+                    </text>
+                  </g>
+                )}
+              </g>
             )}
 
             {/* Wall overall dimensions */}
@@ -753,7 +887,9 @@ export function WallCanvas({
               const model = KALLAX_MODELS[unit.modelId];
               const topY = getUnitTopYCm(unit);
               const svgTop = yFromFloor(topY);
-              const isUnitSelected = selection.kind === "unit" && selection.unitId === unit.id;
+              const isUnitSelected =
+                (selection.kind === "unit" || selection.kind === "cubby") &&
+                selection.unitId === unit.id;
               const isOverlap = overlappingUnitIds.has(unit.id);
 
               return (
@@ -805,11 +941,14 @@ export function WallCanvas({
                   {/* Outer Kallax Frame */}
                   <g
                     filter="url(#unit-shadow)"
-                    style={{ cursor: unitDrag?.unitId === unit.id ? "grabbing" : "grab" }}
+                    style={{
+                      cursor: unitDrag?.unitId === unit.id ? "grabbing" : "grab",
+                      touchAction: "none",
+                    }}
                     onPointerDown={(e) => startUnitDrag(e, unit)}
                     onClick={(e) => {
                       e.stopPropagation();
-                      if (!unitDrag?.moved) onSelect({ kind: "unit", unitId: unit.id });
+                      if (!justDraggedRef.current) onSelect({ kind: "unit", unitId: unit.id });
                     }}
                   >
                     <rect
@@ -1182,9 +1321,253 @@ export function WallCanvas({
 
             {/* Render all placed Lego sets cleanly on top of frame cavities */}
             {state.placedSets.map((placed) => renderPlacedSet(placed))}
+
+            {/* Blocked overlap ghost + nearest valid snap outline during unit drag */}
+            {blockedGhost && (
+              <g pointerEvents="none">
+                <rect
+                  x={blockedGhost.validXCm}
+                  y={yFromFloor(blockedGhost.yCm + blockedGhost.frameHeightCm)}
+                  width={blockedGhost.widthCm}
+                  height={blockedGhost.frameHeightCm}
+                  rx={0.8}
+                  fill="rgba(52, 108, 76, 0.12)"
+                  stroke="#346c4c"
+                  strokeWidth={1.3}
+                  strokeDasharray="3 2"
+                />
+                <rect
+                  x={blockedGhost.attemptedXCm}
+                  y={yFromFloor(blockedGhost.yCm + blockedGhost.frameHeightCm)}
+                  width={blockedGhost.widthCm}
+                  height={blockedGhost.frameHeightCm}
+                  rx={0.8}
+                  fill="rgba(166, 52, 44, 0.14)"
+                  stroke="#a6342c"
+                  strokeWidth={1.3}
+                  strokeDasharray="3 2"
+                />
+                <rect
+                  x={Math.max(
+                    2,
+                    Math.min(
+                      state.wall.widthCm - 64,
+                      blockedGhost.attemptedXCm + blockedGhost.widthCm / 2 - 31,
+                    ),
+                  )}
+                  y={Math.max(2, yFromFloor(blockedGhost.yCm + blockedGhost.frameHeightCm) - 11)}
+                  width={62}
+                  height={9}
+                  rx={2}
+                  fill="#a6342c"
+                />
+                <text
+                  x={Math.max(
+                    33,
+                    Math.min(
+                      state.wall.widthCm - 33,
+                      blockedGhost.attemptedXCm + blockedGhost.widthCm / 2,
+                    ),
+                  )}
+                  y={Math.max(8, yFromFloor(blockedGhost.yCm + blockedGhost.frameHeightCm) - 4.8)}
+                  textAnchor="middle"
+                  fontSize="4.2"
+                  fontWeight="700"
+                  fill="#ffffff"
+                >
+                  Units can&apos;t overlap
+                </text>
+              </g>
+            )}
           </svg>
         </div>
       </div>
+
+      {/* Contextual Floating Action Bar (S3 + S2 Done deselect) */}
+      {(() => {
+        if (selection.kind === "none") return null;
+
+        if (selection.kind === "set") {
+          const placed = state.placedSets.find((p) => p.setId === selection.setId);
+          const set = findSetById(selection.setId, state.customSets);
+          if (!placed || !set) return null;
+          const parentUnit = state.units.find((u) => u.id === placed.target.unitId);
+
+          return (
+            <Paper
+              className="canvas-context-bar"
+              shadow="md"
+              radius="md"
+              withBorder
+              p={6}
+              px={10}
+              role="toolbar"
+              aria-label="Selected Lego set actions"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <Group gap={6} wrap="wrap" justify="center">
+                <Badge size="sm" variant="light" color="brick">
+                  Lego Set
+                </Badge>
+                <Text size="xs" fw={600} maw={150} truncate>
+                  {set.name}
+                </Text>
+                {parentUnit && (
+                  <Button
+                    size="compact-xs"
+                    variant="subtle"
+                    leftSection={<Layers size={12} />}
+                    onClick={() => onSelect({ kind: "unit", unitId: parentUnit.id })}
+                  >
+                    Select {KALLAX_MODELS[parentUnit.modelId].id}
+                  </Button>
+                )}
+                {placed.target.kind === "cubby" && (
+                  <Button
+                    size="compact-xs"
+                    variant="default"
+                    leftSection={<ArrowUpToLine size={12} />}
+                    onClick={() => onMoveSetToTop(set.id)}
+                  >
+                    Move to top
+                  </Button>
+                )}
+                <Button
+                  size="compact-xs"
+                  variant="light"
+                  color="red"
+                  leftSection={<Trash2 size={12} />}
+                  onClick={() => onRemovePlacedSet(set.id)}
+                >
+                  Remove set
+                </Button>
+                {onOpenInspector && (
+                  <Tooltip label="Open inspector">
+                    <ActionIcon
+                      size="sm"
+                      variant="default"
+                      aria-label="Open inspector"
+                      onClick={onOpenInspector}
+                    >
+                      <SlidersHorizontal size={13} />
+                    </ActionIcon>
+                  </Tooltip>
+                )}
+                <Button
+                  size="compact-xs"
+                  variant="filled"
+                  color="dark"
+                  leftSection={<Check size={12} />}
+                  onClick={() => onSelect({ kind: "none" })}
+                >
+                  Done
+                </Button>
+              </Group>
+            </Paper>
+          );
+        }
+
+        const unit = state.units.find((u) => u.id === selection.unitId);
+        if (!unit) return null;
+        const model = KALLAX_MODELS[unit.modelId];
+        const hasBase = unit.mountMode === "underframe";
+
+        return (
+          <Paper
+            className="canvas-context-bar"
+            shadow="md"
+            radius="md"
+            withBorder
+            p={6}
+            px={10}
+            role="toolbar"
+            aria-label="Selected Kallax unit actions"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Group gap={6} wrap="wrap" justify="center">
+              {selection.kind === "cubby" ? (
+                <>
+                  <Button
+                    size="compact-xs"
+                    variant="subtle"
+                    leftSection={<Layers size={12} />}
+                    onClick={() => onSelect({ kind: "unit", unitId: unit.id })}
+                  >
+                    {model.name}
+                  </Button>
+                  <Text size="xs" c="dimmed">
+                    ›
+                  </Text>
+                  <Badge size="sm" variant="light" color="brick">
+                    Cubby R{selection.row + 1}·C{selection.col + 1}
+                  </Badge>
+                </>
+              ) : (
+                <Badge size="sm" variant="light" color="brick">
+                  {model.name}
+                  {unit.rotated ? " (Horiz.)" : ""}
+                </Badge>
+              )}
+
+              {model.canRotate && (
+                <Tooltip label="Flip vertical / horizontal (R)">
+                  <Button
+                    size="compact-xs"
+                    variant={unit.rotated ? "light" : "default"}
+                    leftSection={<RotateCw size={12} />}
+                    onClick={() => onRotateUnit(unit.id)}
+                  >
+                    {unit.rotated ? "Vertical" : "Rotate"}
+                  </Button>
+                </Tooltip>
+              )}
+
+              {model.canUseUnderframe && (
+                <Button
+                  size="compact-xs"
+                  variant={hasBase ? "light" : "default"}
+                  onClick={() => onToggleUnitBase(unit.id)}
+                >
+                  {hasBase ? "Remove base" : "+ Base"}
+                </Button>
+              )}
+
+              <Button
+                size="compact-xs"
+                variant="light"
+                color="red"
+                leftSection={<Trash2 size={12} />}
+                onClick={() => onDeleteUnit(unit.id)}
+              >
+                Delete unit
+              </Button>
+
+              {onOpenInspector && (
+                <Tooltip label="Open inspector">
+                  <ActionIcon
+                    size="sm"
+                    variant="default"
+                    aria-label="Open inspector"
+                    onClick={onOpenInspector}
+                  >
+                    <SlidersHorizontal size={13} />
+                  </ActionIcon>
+                </Tooltip>
+              )}
+
+              <Button
+                size="compact-xs"
+                variant="filled"
+                color="dark"
+                leftSection={<Check size={12} />}
+                onClick={() => onSelect({ kind: "none" })}
+              >
+                Done
+              </Button>
+            </Group>
+          </Paper>
+        );
+      })()}
 
       {/* Canvas Floating Footer Controls */}
       <div className="canvas-footer">

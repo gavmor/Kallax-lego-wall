@@ -1,6 +1,32 @@
-import { Box, FileSpreadsheet, Layers, PaintBucket, Plus, Search } from "lucide-react";
+import {
+  Accordion,
+  Badge,
+  Button,
+  ColorSwatch,
+  Divider,
+  Group,
+  NumberInput,
+  ScrollArea,
+  SegmentedControl,
+  Select,
+  SimpleGrid,
+  Slider,
+  Stack,
+  Switch,
+  Tabs,
+  Text,
+  TextInput,
+  UnstyledButton,
+} from "@mantine/core";
+import { Box, FileSpreadsheet, Layers, PaintBucket, Plus, RotateCw, Search } from "lucide-react";
 import { useMemo, useState } from "react";
-import { KALLAX_FINISHES, KALLAX_FINISH_LIST, KALLAX_MODEL_LIST } from "../data/kallax.ts";
+import type { ReactNode } from "react";
+import {
+  KALLAX_FINISHES,
+  KALLAX_FINISH_LIST,
+  KALLAX_MODEL_LIST,
+  getUnitDimensions,
+} from "../data/kallax.ts";
 import { LEGO_THEMES, getAllSets } from "../data/legoCatalog.ts";
 import { WALL_PAINT_LIST } from "../data/presets.ts";
 import { evaluatePlacedSet } from "../engine/fit.ts";
@@ -22,7 +48,7 @@ interface LeftSidebarProps {
   measurementUnit: MeasurementUnit;
   selection: SelectionState;
   onSelect: (sel: SelectionState) => void;
-  onAddUnit: (modelId: KallaxModelId) => void;
+  onAddUnit: (modelId: KallaxModelId, options?: { rotated?: boolean }) => void;
   onChangePreferredFinish: (finishId: KallaxFinishId) => void;
   onUpdateWall: (patch: Partial<WallConfig>) => void;
   onOpenCustomSet: (mode: "single" | "csv") => void;
@@ -32,6 +58,14 @@ interface LeftSidebarProps {
 }
 
 type LeftTab = "sets" | "kallax" | "wall";
+
+export function SectionLabel({ children }: { children: ReactNode }) {
+  return (
+    <Text size="xs" fw={700} tt="uppercase" c="dimmed" style={{ letterSpacing: "0.06em" }}>
+      {children}
+    </Text>
+  );
+}
 
 export function LeftSidebar({
   state,
@@ -50,6 +84,9 @@ export function LeftSidebar({
   const [query, setQuery] = useState("");
   const [themeFilter, setThemeFilter] = useState<LegoTheme | "ALL">("ALL");
   const [placementFilter, setPlacementFilter] = useState<"all" | "unplaced" | "placed">("all");
+  const [newUnitOrientation, setNewUnitOrientation] = useState<"vertical" | "horizontal">(
+    "vertical",
+  );
 
   const allSets = useMemo(() => getAllSets(state.customSets), [state.customSets]);
   const placedMap = useMemo(
@@ -75,399 +112,428 @@ export function LeftSidebar({
 
   return (
     <aside className="sidebar-left" aria-label="Catalog and Wall Setup">
-      <nav className="sidebar-tabs" aria-label="Catalog tabs">
-        <button
-          id="tab-sets"
-          type="button"
-          className={`sidebar-tab ${tab === "sets" ? "active" : ""}`}
-          onClick={() => setTab("sets")}
-        >
-          <Box size={13} />
-          <span>Lego ({allSets.length})</span>
-        </button>
-        <button
-          id="tab-kallax"
-          type="button"
-          className={`sidebar-tab ${tab === "kallax" ? "active" : ""}`}
-          onClick={() => setTab("kallax")}
-        >
-          <Layers size={13} />
-          <span>Kallax</span>
-        </button>
-        <button
-          id="tab-wall"
-          type="button"
-          className={`sidebar-tab ${tab === "wall" ? "active" : ""}`}
-          onClick={() => setTab("wall")}
-        >
-          <PaintBucket size={13} />
-          <span>Wall</span>
-        </button>
-      </nav>
+      <Tabs value={tab} onChange={(value) => value && setTab(value as LeftTab)}>
+        <Tabs.List grow>
+          <Tabs.Tab value="sets" id="tab-sets" leftSection={<Box size={13} />}>
+            Lego ({allSets.length})
+          </Tabs.Tab>
+          <Tabs.Tab value="kallax" id="tab-kallax" leftSection={<Layers size={13} />}>
+            Kallax
+          </Tabs.Tab>
+          <Tabs.Tab value="wall" id="tab-wall" leftSection={<PaintBucket size={13} />}>
+            Wall
+          </Tabs.Tab>
+        </Tabs.List>
+      </Tabs>
 
       {tab === "sets" && (
-        <div className="sidebar-scroll">
-          <div className="sidebar-header-row">
-            <h2 className="section-label">Drag onto wall</h2>
-            <div style={{ display: "flex", gap: 4 }}>
-              <button
-                id="btn-import-csv"
-                type="button"
-                className="btn btn-sm"
-                onClick={() => onOpenCustomSet("csv")}
-                title="Import Rebrickable CSV"
-              >
-                <FileSpreadsheet size={12} />
-                <span>CSV</span>
-              </button>
-              <button
-                id="btn-add-custom-set"
-                type="button"
-                className="btn btn-sm btn-accent"
-                onClick={() => onOpenCustomSet("single")}
-              >
-                <Plus size={12} />
-                <span>Custom</span>
-              </button>
-            </div>
-          </div>
+        <ScrollArea className="sidebar-scroll" type="hover">
+          <Stack gap="xs" p="sm">
+            <Group justify="space-between" wrap="nowrap">
+              <SectionLabel>Drag onto wall</SectionLabel>
+              <Group gap={4} wrap="nowrap">
+                <Button
+                  id="btn-import-csv"
+                  size="compact-xs"
+                  variant="default"
+                  onClick={() => onOpenCustomSet("csv")}
+                  title="Import Rebrickable CSV"
+                  leftSection={<FileSpreadsheet size={12} />}
+                >
+                  CSV
+                </Button>
+                <Button
+                  id="btn-add-custom-set"
+                  size="compact-xs"
+                  onClick={() => onOpenCustomSet("single")}
+                  leftSection={<Plus size={12} />}
+                >
+                  Custom
+                </Button>
+              </Group>
+            </Group>
 
-          <div className="search-box">
-            <Search size={13} />
-            <input
+            <TextInput
               id="set-search"
-              className="search-input"
               placeholder="Search set, # or theme..."
+              leftSection={<Search size={13} />}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
-          </div>
 
-          <div className="filter-row">
-            <select
-              className="select"
-              aria-label="Filter by theme"
-              value={themeFilter}
-              onChange={(e) => setThemeFilter(e.target.value as LegoTheme | "ALL")}
-            >
-              <option value="ALL">All themes</option>
-              {LEGO_THEMES.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-            <select
-              className="select"
-              aria-label="Filter by placement status"
-              value={placementFilter}
-              onChange={(e) => setPlacementFilter(e.target.value as "all" | "unplaced" | "placed")}
-              style={{ maxWidth: 108 }}
-            >
-              <option value="all">All</option>
-              <option value="unplaced">Tray ({allSets.length - state.placedSets.length})</option>
-              <option value="placed">On wall ({state.placedSets.length})</option>
-            </select>
-          </div>
+            <Group gap="xs" wrap="nowrap">
+              <Select
+                flex={1}
+                miw={0}
+                aria-label="Filter by theme"
+                value={themeFilter}
+                onChange={(value) => value && setThemeFilter(value as LegoTheme | "ALL")}
+                data={[
+                  { value: "ALL", label: "All themes" },
+                  ...LEGO_THEMES.map((t) => ({ value: t, label: t })),
+                ]}
+              />
+              <Select
+                w={108}
+                aria-label="Filter by placement status"
+                value={placementFilter}
+                onChange={(value) =>
+                  value && setPlacementFilter(value as "all" | "unplaced" | "placed")
+                }
+                data={[
+                  { value: "all", label: "All" },
+                  {
+                    value: "unplaced",
+                    label: `Tray (${allSets.length - state.placedSets.length})`,
+                  },
+                  { value: "placed", label: `On wall (${state.placedSets.length})` },
+                ]}
+              />
+            </Group>
 
-          <div className="set-list">
-            {filteredSets.map((set) => {
-              const placed = placedMap.get(set.id);
-              const fit = placed ? evaluatePlacedSet(placed, set, state.units, state.wall) : null;
-              const isSelected = selection.kind === "set" && selection.setId === set.id;
+            <Stack gap={6}>
+              {filteredSets.map((set) => {
+                const placed = placedMap.get(set.id);
+                const fit = placed ? evaluatePlacedSet(placed, set, state.units, state.wall) : null;
+                const isSelected = selection.kind === "set" && selection.setId === set.id;
 
-              return (
-                <div
-                  key={set.id}
-                  className={`set-card ${placed ? "is-placed" : ""} ${isSelected ? "is-selected" : ""}`}
-                  draggable
-                  onDragStart={(e) => {
-                    e.dataTransfer.setData("text/lego-set-id", set.id);
-                    e.dataTransfer.effectAllowed = "move";
-                    onDragSetStart(set.id);
-                  }}
-                  onDragEnd={() => onDragSetEnd()}
-                  onClick={() => {
-                    if (placed) {
-                      onSelect({ kind: "set", setId: set.id });
-                    } else {
-                      onQuickPlaceSet(set.id);
+                return (
+                  <div
+                    key={set.id}
+                    className={`set-card ${placed ? "is-placed" : ""} ${isSelected ? "is-selected" : ""}`}
+                    draggable
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData("text/lego-set-id", set.id);
+                      e.dataTransfer.effectAllowed = "move";
+                      onDragSetStart(set.id);
+                    }}
+                    onDragEnd={() => onDragSetEnd()}
+                    onClick={() => {
+                      if (placed) {
+                        onSelect({ kind: "set", setId: set.id });
+                      } else {
+                        onQuickPlaceSet(set.id);
+                      }
+                    }}
+                    title={
+                      placed
+                        ? "Click to inspect on wall or drag to move"
+                        : "Click to quick-place or drag onto a specific cubby / top"
                     }
-                  }}
-                  title={
-                    placed
-                      ? "Click to inspect on wall or drag to move"
-                      : "Click to quick-place or drag onto a specific cubby / top"
-                  }
-                >
-                  <div className="set-thumb">
-                    <LegoArtwork
-                      silhouette={set.silhouette}
-                      primaryColor={set.primaryColor}
-                      accentColor={set.accentColor}
-                    />
-                  </div>
-                  <div className="set-info">
-                    <div className="set-title-row">
-                      <span className="set-name">{set.name}</span>
-                      {fit ? (
-                        <span
-                          className={`mini-pill ${
-                            fit.severity === "perfect"
-                              ? "placed"
-                              : fit.severity === "too-large" || fit.severity === "blocked"
-                                ? "err"
-                                : "warn"
-                          }`}
-                        >
-                          {fit.severity === "perfect" ? "Placed" : fit.label}
-                        </span>
-                      ) : set.preferTop ? (
-                        <span className="mini-pill top">Top</span>
-                      ) : null}
+                  >
+                    <div className="set-thumb">
+                      <LegoArtwork
+                        silhouette={set.silhouette}
+                        primaryColor={set.primaryColor}
+                        accentColor={set.accentColor}
+                      />
                     </div>
-                    <span className="set-meta">
-                      #{set.setNumber} · {formatDims(set.dims, measurementUnit)}
-                    </span>
+                    <div className="set-info">
+                      <Group justify="space-between" wrap="nowrap" gap={6}>
+                        <Text size="sm" fw={600} truncate>
+                          {set.name}
+                        </Text>
+                        {fit ? (
+                          <Badge
+                            size="xs"
+                            color={
+                              fit.severity === "perfect"
+                                ? "green"
+                                : fit.severity === "too-large" || fit.severity === "blocked"
+                                  ? "red"
+                                  : "yellow"
+                            }
+                          >
+                            {fit.severity === "perfect" ? "Placed" : fit.label}
+                          </Badge>
+                        ) : set.preferTop ? (
+                          <Badge size="xs" color="gray">
+                            Top
+                          </Badge>
+                        ) : null}
+                      </Group>
+                      <Text size="xs" c="dimmed" ff="monospace">
+                        #{set.setNumber} · {formatDims(set.dims, measurementUnit)}
+                      </Text>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
 
-            {filteredSets.length === 0 && (
-              <div className="empty-state">No sets match your filter.</div>
-            )}
-          </div>
-        </div>
+              {filteredSets.length === 0 && (
+                <Text size="sm" c="dimmed" ta="center" py="md">
+                  No sets match your filter.
+                </Text>
+              )}
+            </Stack>
+          </Stack>
+        </ScrollArea>
       )}
 
       {tab === "kallax" && (
-        <div className="sidebar-scroll">
-          <div>
-            <h2 className="section-label" style={{ marginBottom: 6 }}>
-              Default finish for new units
-            </h2>
-            <div className="swatch-grid">
-              {KALLAX_FINISH_LIST.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  className={`swatch-btn ${state.preferredFinish === f.id ? "active" : ""}`}
-                  onClick={() => onChangePreferredFinish(f.id)}
-                >
-                  <span className="swatch-dot" style={{ background: f.frameColor }} />
-                  <span>{f.shortName}</span>
-                </button>
-              ))}
-            </div>
-          </div>
+        <ScrollArea className="sidebar-scroll" type="hover">
+          <Stack gap="sm" p="sm">
+            <Stack gap={6}>
+              <SectionLabel>Default finish for new units</SectionLabel>
+              <SimpleGrid cols={3} spacing={6}>
+                {KALLAX_FINISH_LIST.map((f) => (
+                  <Button
+                    key={f.id}
+                    size="compact-xs"
+                    variant={state.preferredFinish === f.id ? "light" : "default"}
+                    onClick={() => onChangePreferredFinish(f.id)}
+                    leftSection={<ColorSwatch size={12} color={f.frameColor} withShadow={false} />}
+                  >
+                    {f.shortName}
+                  </Button>
+                ))}
+              </SimpleGrid>
+            </Stack>
 
-          <div className="divider" />
+            <Divider />
 
-          <h2 className="section-label">Click to add unit to wall</h2>
-          <div className="unit-grid">
-            {KALLAX_MODEL_LIST.map((model) => {
-              const finish = KALLAX_FINISHES[state.preferredFinish];
-              const cell = 7;
-              const gap = 1.5;
-              const frame = 3;
-              const pw = model.cols * cell + (model.cols - 1) * gap + frame * 2;
-              const ph = model.rows * cell + (model.rows - 1) * gap + frame * 2;
+            <Stack gap={6}>
+              <Group justify="space-between" align="center">
+                <SectionLabel>Orientation for new units</SectionLabel>
+                <Group gap={4} c="dimmed">
+                  <RotateCw size={11} />
+                  <Text size="xs" c="dimmed">
+                    Rotatable
+                  </Text>
+                </Group>
+              </Group>
+              <SegmentedControl
+                fullWidth
+                size="xs"
+                aria-label="New Kallax orientation"
+                value={newUnitOrientation}
+                onChange={(value) => setNewUnitOrientation(value as "vertical" | "horizontal")}
+                data={[
+                  { value: "vertical", label: "Vertical" },
+                  { value: "horizontal", label: "Horizontal" },
+                ]}
+              />
+            </Stack>
 
-              return (
-                <button
-                  key={model.id}
-                  id={`add-unit-${model.id}`}
-                  type="button"
-                  className="unit-card"
-                  onClick={() => onAddUnit(model.id)}
-                >
-                  <div className="unit-card-preview">
-                    <svg
-                      viewBox={`0 0 ${pw} ${ph}`}
-                      style={{ maxWidth: "100%", maxHeight: "100%" }}
-                      aria-hidden="true"
-                    >
-                      <rect
-                        x="0"
-                        y="0"
-                        width={pw}
-                        height={ph}
-                        rx="1.5"
-                        fill={finish.frameColor}
-                        stroke={finish.frameEdge}
-                        strokeWidth="1"
-                      />
-                      {Array.from({ length: model.rows }).map((_, r) =>
-                        Array.from({ length: model.cols }).map((__, c) => (
-                          <rect
-                            key={`${r}-${c}`}
-                            x={frame + c * (cell + gap)}
-                            y={frame + r * (cell + gap)}
-                            width={cell}
-                            height={cell}
-                            fill="#eae4da"
-                            opacity="0.92"
-                          />
-                        )),
-                      )}
-                    </svg>
-                  </div>
-                  <div>
-                    <div className="unit-card-title">{model.name}</div>
-                    <div className="unit-card-sub">
-                      {model.articleHint} · ${model.priceEstimateUsd}
+            <SectionLabel>Click to add unit to wall</SectionLabel>
+            <SimpleGrid cols={2} spacing={8}>
+              {KALLAX_MODEL_LIST.map((model) => {
+                const finish = KALLAX_FINISHES[state.preferredFinish];
+                const rotated = model.canRotate && newUnitOrientation === "horizontal";
+                const cols = rotated ? model.rows : model.cols;
+                const rows = rotated ? model.cols : model.rows;
+                const dims = getUnitDimensions({
+                  modelId: model.id,
+                  rotated,
+                  mountMode: "floor",
+                });
+                const cell = 7;
+                const gap = 1.5;
+                const frame = 3;
+                const pw = cols * cell + (cols - 1) * gap + frame * 2;
+                const ph = rows * cell + (rows - 1) * gap + frame * 2;
+
+                return (
+                  <UnstyledButton
+                    key={model.id}
+                    id={`add-unit-${model.id}`}
+                    className="unit-card"
+                    onClick={() => onAddUnit(model.id, { rotated })}
+                  >
+                    <div className="unit-card-preview">
+                      <svg
+                        viewBox={`0 0 ${pw} ${ph}`}
+                        style={{ maxWidth: "100%", maxHeight: "100%" }}
+                        aria-hidden="true"
+                      >
+                        <rect
+                          x="0"
+                          y="0"
+                          width={pw}
+                          height={ph}
+                          rx="1.5"
+                          fill={finish.frameColor}
+                          stroke={finish.frameEdge}
+                          strokeWidth="1"
+                        />
+                        {Array.from({ length: rows }).map((_, r) =>
+                          Array.from({ length: cols }).map((__, c) => (
+                            <rect
+                              key={`${r}-${c}`}
+                              x={frame + c * (cell + gap)}
+                              y={frame + r * (cell + gap)}
+                              width={cell}
+                              height={cell}
+                              fill="#eae4da"
+                              opacity="0.92"
+                            />
+                          )),
+                        )}
+                      </svg>
                     </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+                    <div>
+                      <Group gap={4} justify="center" wrap="nowrap">
+                        <Text size="sm" fw={600}>
+                          {model.name}
+                        </Text>
+                        {rotated && (
+                          <Badge size="xs" variant="light" color="brick">
+                            Horiz.
+                          </Badge>
+                        )}
+                      </Group>
+                      <Text size="xs" c="dimmed">
+                        {formatLength(dims.widthCm, measurementUnit)} ×{" "}
+                        {formatLength(dims.frameHeightCm, measurementUnit)} · $
+                        {model.priceEstimateUsd}
+                      </Text>
+                    </div>
+                  </UnstyledButton>
+                );
+              })}
+            </SimpleGrid>
 
-          <div className="tip-card" style={{ marginTop: 4 }}>
-            <div>
-              <div className="tip-title">Real Kallax Inner Dimensions</div>
-              <div className="tip-detail">
-                Every cubby is modeled at <strong>33.5 × 33.5 × 39 cm</strong> (13⅛" × 13⅛" × 15⅜")
-                with 4.2 cm outer frames and 1.4 cm inner dividers.
-              </div>
-            </div>
-          </div>
-        </div>
+            <Accordion variant="separated">
+              <Accordion.Item value="dims">
+                <Accordion.Control>Real Kallax inner dimensions</Accordion.Control>
+                <Accordion.Panel>
+                  <Text size="xs" c="dimmed">
+                    Every cubby is modeled at <strong>33.5 × 33.5 × 39 cm</strong> (13⅛" × 13⅛" ×
+                    15⅜") with 4.2 cm outer frames and 1.4 cm inner dividers.
+                  </Text>
+                </Accordion.Panel>
+              </Accordion.Item>
+            </Accordion>
+          </Stack>
+        </ScrollArea>
       )}
 
       {tab === "wall" && (
-        <div className="sidebar-scroll">
-          <h2 className="section-label">Wall dimensions</h2>
-          <div className="field-row">
-            <div className="field">
-              <label htmlFor="wall-width">
-                Width{" "}
-                <span className="mono">{formatLength(state.wall.widthCm, measurementUnit)}</span>
-              </label>
-              <input
-                id="wall-width"
-                className="input mono"
-                type="number"
-                min={120}
-                max={700}
-                step={5}
-                value={state.wall.widthCm}
-                onChange={(e) =>
-                  onUpdateWall({
-                    widthCm: Math.max(120, Math.min(700, Number(e.target.value) || 300)),
-                  })
-                }
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="wall-height">
-                Height{" "}
-                <span className="mono">{formatLength(state.wall.heightCm, measurementUnit)}</span>
-              </label>
-              <input
-                id="wall-height"
-                className="input mono"
-                type="number"
-                min={180}
-                max={400}
-                step={5}
-                value={state.wall.heightCm}
-                onChange={(e) =>
-                  onUpdateWall({
-                    heightCm: Math.max(180, Math.min(400, Number(e.target.value) || 245)),
-                  })
-                }
-              />
-            </div>
-          </div>
+        <ScrollArea className="sidebar-scroll" type="hover">
+          <Accordion multiple defaultValue={["dimensions", "paint"]} variant="separated" p="sm">
+            <Accordion.Item value="dimensions">
+              <Accordion.Control>Wall dimensions</Accordion.Control>
+              <Accordion.Panel>
+                <Stack gap="sm">
+                  <Group grow align="flex-start">
+                    <NumberInput
+                      id="wall-width"
+                      label={
+                        <>
+                          Width{" "}
+                          <Text span ff="monospace" size="xs">
+                            {formatLength(state.wall.widthCm, measurementUnit)}
+                          </Text>
+                        </>
+                      }
+                      min={120}
+                      max={700}
+                      step={5}
+                      value={state.wall.widthCm}
+                      onChange={(value) =>
+                        onUpdateWall({
+                          widthCm: Math.max(120, Math.min(700, Number(value) || 300)),
+                        })
+                      }
+                    />
+                    <NumberInput
+                      id="wall-height"
+                      label={
+                        <>
+                          Height{" "}
+                          <Text span ff="monospace" size="xs">
+                            {formatLength(state.wall.heightCm, measurementUnit)}
+                          </Text>
+                        </>
+                      }
+                      min={180}
+                      max={400}
+                      step={5}
+                      value={state.wall.heightCm}
+                      onChange={(value) =>
+                        onUpdateWall({
+                          heightCm: Math.max(180, Math.min(400, Number(value) || 245)),
+                        })
+                      }
+                    />
+                  </Group>
+                  <Stack gap={4}>
+                    <Text size="sm" fw={500}>
+                      Baseboard height{" "}
+                      <Text span ff="monospace" size="xs">
+                        {formatLength(state.wall.baseboardHeightCm, measurementUnit)}
+                      </Text>
+                    </Text>
+                    <Slider
+                      id="wall-baseboard"
+                      min={0}
+                      max={24}
+                      step={1}
+                      value={state.wall.baseboardHeightCm}
+                      onChange={(value) => onUpdateWall({ baseboardHeightCm: value })}
+                    />
+                  </Stack>
+                </Stack>
+              </Accordion.Panel>
+            </Accordion.Item>
 
-          <div className="field">
-            <label htmlFor="wall-baseboard">
-              Baseboard height{" "}
-              <span className="mono">
-                {formatLength(state.wall.baseboardHeightCm, measurementUnit)}
-              </span>
-            </label>
-            <input
-              id="wall-baseboard"
-              type="range"
-              min={0}
-              max={24}
-              step={1}
-              value={state.wall.baseboardHeightCm}
-              onChange={(e) => onUpdateWall({ baseboardHeightCm: Number(e.target.value) })}
-            />
-          </div>
+            <Accordion.Item value="paint">
+              <Accordion.Control>Wall paint tone</Accordion.Control>
+              <Accordion.Panel>
+                <SimpleGrid cols={3} spacing={6}>
+                  {WALL_PAINT_LIST.map((paint) => (
+                    <Button
+                      key={paint.id}
+                      size="compact-xs"
+                      variant={state.wall.paintId === paint.id ? "light" : "default"}
+                      onClick={() => onUpdateWall({ paintId: paint.id })}
+                      leftSection={
+                        <ColorSwatch size={12} color={paint.surface} withShadow={false} />
+                      }
+                    >
+                      {paint.name.split(" ")[0]}
+                    </Button>
+                  ))}
+                </SimpleGrid>
+              </Accordion.Panel>
+            </Accordion.Item>
 
-          <div className="divider" />
-
-          <h2 className="section-label">Wall paint tone</h2>
-          <div className="swatch-grid">
-            {WALL_PAINT_LIST.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                className={`swatch-btn ${state.wall.paintId === p.id ? "active" : ""}`}
-                onClick={() => onUpdateWall({ paintId: p.id })}
-              >
-                <span className="swatch-dot" style={{ background: p.surface }} />
-                <span>{p.name.split(" ")[0]}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="divider" />
-
-          <h2 className="section-label">LED strip temperature</h2>
-          <div className="segmented" style={{ width: "100%" }}>
-            {(
-              [
-                ["warm", "2700K Warm"],
-                ["soft-amber", "2200K Amber"],
-                ["neutral", "4000K Crisp"],
-              ] as Array<[LedWarmth, string]>
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                style={{ flex: 1 }}
-                className={state.wall.ledWarmth === id ? "active" : ""}
-                onClick={() => onUpdateWall({ ledWarmth: id })}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          <div className="divider" />
-
-          <h2 className="section-label">Canvas guides</h2>
-          <label className="toggle-row">
-            <span>Show dimensions</span>
-            <input
-              type="checkbox"
-              checked={state.wall.showDimensions}
-              onChange={(e) => onUpdateWall({ showDimensions: e.target.checked })}
-            />
-          </label>
-          <label className="toggle-row">
-            <span>Center symmetry line</span>
-            <input
-              type="checkbox"
-              checked={state.wall.showCenterGuide}
-              onChange={(e) => onUpdateWall({ showCenterGuide: e.target.checked })}
-            />
-          </label>
-          <label className="toggle-row">
-            <span>Night LED lighting preview</span>
-            <input
-              type="checkbox"
-              checked={state.wall.nightPreview}
-              onChange={(e) => onUpdateWall({ nightPreview: e.target.checked })}
-            />
-          </label>
-        </div>
+            <Accordion.Item value="lighting">
+              <Accordion.Control>LED &amp; canvas guides</Accordion.Control>
+              <Accordion.Panel>
+                <Stack gap="sm">
+                  <SectionLabel>LED strip temperature</SectionLabel>
+                  <SegmentedControl
+                    fullWidth
+                    value={state.wall.ledWarmth}
+                    onChange={(value) => onUpdateWall({ ledWarmth: value as LedWarmth })}
+                    data={[
+                      { value: "warm", label: "2700K Warm" },
+                      { value: "soft-amber", label: "2200K Amber" },
+                      { value: "neutral", label: "4000K Crisp" },
+                    ]}
+                  />
+                  <Divider />
+                  <Switch
+                    label="Show dimensions"
+                    checked={state.wall.showDimensions}
+                    onChange={(e) => onUpdateWall({ showDimensions: e.currentTarget.checked })}
+                  />
+                  <Switch
+                    label="Center symmetry line"
+                    checked={state.wall.showCenterGuide}
+                    onChange={(e) => onUpdateWall({ showCenterGuide: e.currentTarget.checked })}
+                  />
+                  <Switch
+                    label="Night LED lighting preview"
+                    checked={state.wall.nightPreview}
+                    onChange={(e) => onUpdateWall({ nightPreview: e.currentTarget.checked })}
+                  />
+                </Stack>
+              </Accordion.Panel>
+            </Accordion.Item>
+          </Accordion>
+        </ScrollArea>
       )}
     </aside>
   );

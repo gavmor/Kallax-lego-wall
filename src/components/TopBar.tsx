@@ -1,7 +1,20 @@
 import {
+  ActionIcon,
+  Button,
+  Group,
+  Menu,
+  SegmentedControl,
+  Select,
+  Text,
+  ThemeIcon,
+} from "@mantine/core";
+import {
+  Box,
   Download,
+  Gauge,
   LayoutGrid,
   Moon,
+  MoreVertical,
   Redo2,
   ShoppingBag,
   Sparkles,
@@ -27,6 +40,8 @@ interface TopBarProps {
   onOpenShopping: () => void;
   onExportJson: () => void;
   onImportJson: () => void;
+  onOpenCatalog: () => void;
+  onOpenInspector: () => void;
 }
 
 export function TopBar({
@@ -44,134 +59,150 @@ export function TopBar({
   onOpenShopping,
   onExportJson,
   onImportJson,
+  onOpenCatalog,
+  onOpenInspector,
 }: TopBarProps) {
   return (
     <header className="topbar">
-      <div className="topbar-left">
-        <div className="brand">
-          <div className="brand-mark" aria-hidden="true">
+      <Group className="topbar-left" gap="sm" wrap="nowrap">
+        <Group className="brand" gap="xs" wrap="nowrap">
+          <ThemeIcon size={30} radius="sm" color="dark" aria-hidden="true">
             <LayoutGrid size={16} strokeWidth={2.2} />
-          </div>
+          </ThemeIcon>
           <div className="brand-text">
-            <span className="brand-name">BrickWall</span>
-            <span className="brand-sub">Kallax × Lego Studio</span>
+            <Text className="brand-name">BrickWall</Text>
+            <Text className="brand-sub">Kallax × Lego Studio</Text>
           </div>
-        </div>
+        </Group>
 
-        <label className="preset-select-wrap" htmlFor="preset-select">
-          <span className="preset-label hide-sm">Preset</span>
-          <select
+        <Group className="preset-select-wrap" gap={6} wrap="nowrap">
+          <Text size="xs" c="dimmed" fw={500} className="hide-sm">
+            Preset
+          </Text>
+          <Select
             id="preset-select"
-            className="preset-select"
+            aria-label="Preset layout"
+            flex={1}
+            miw={0}
             value={activePresetId ?? "custom"}
-            onChange={(e) => {
-              if (e.target.value !== "custom") onSelectPreset(e.target.value);
+            onChange={(value) => {
+              if (value && value !== "custom") onSelectPreset(value);
             }}
-          >
-            {PRESET_LAYOUTS.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-            {!activePresetId && <option value="custom">Custom Layout</option>}
-          </select>
-        </label>
-      </div>
+            data={[
+              ...PRESET_LAYOUTS.map((p) => ({ value: p.id, label: p.name })),
+              ...(activePresetId ? [] : [{ value: "custom", label: "Custom Layout" }]),
+            ]}
+            styles={{ input: { fontWeight: 600 } }}
+          />
+        </Group>
+      </Group>
 
-      <div className="topbar-center">
-        <button
+      <Group className="topbar-center" gap="xs" wrap="nowrap">
+        <ActionIcon
           id="btn-undo"
-          className="btn btn-icon"
           title="Undo (Ctrl+Z)"
           onClick={onUndo}
           disabled={!canUndo}
           aria-label="Undo"
         >
           <Undo2 size={15} />
-        </button>
-        <button
+        </ActionIcon>
+        <ActionIcon
           id="btn-redo"
-          className="btn btn-icon"
           title="Redo (Ctrl+Shift+Z)"
           onClick={onRedo}
           disabled={!canRedo}
           aria-label="Redo"
         >
           <Redo2 size={15} />
-        </button>
+        </ActionIcon>
 
-        <div className="segmented" role="group" aria-label="Measurement units">
-          <button
-            id="unit-cm"
-            type="button"
-            className={measurementUnit === "cm" ? "active" : ""}
-            onClick={() => onToggleUnit("cm")}
-          >
-            cm
-          </button>
-          <button
-            id="unit-in"
-            type="button"
-            className={measurementUnit === "in" ? "active" : ""}
-            onClick={() => onToggleUnit("in")}
-          >
-            in
-          </button>
-        </div>
+        <SegmentedControl
+          className="segmented"
+          aria-label="Measurement units"
+          value={measurementUnit}
+          onChange={(value) => onToggleUnit(value as MeasurementUnit)}
+          data={[
+            { value: "cm", label: "cm" },
+            { value: "in", label: "in" },
+          ]}
+        />
 
-        <button
+        <Button
           id="btn-night-preview"
-          type="button"
-          className={`btn ${nightPreview ? "btn-night-active" : ""}`}
+          variant={nightPreview ? "filled" : "default"}
+          color={nightPreview ? "dark" : undefined}
           onClick={onToggleNight}
           title="Preview warm LED shelf lighting at dusk"
+          aria-label={nightPreview ? "Daylight" : "Night LED preview"}
+          aria-pressed={nightPreview}
+          leftSection={nightPreview ? <Sun size={14} /> : <Moon size={14} />}
         >
-          {nightPreview ? <Sun size={14} /> : <Moon size={14} />}
           <span className="hide-sm">{nightPreview ? "Daylight" : "Night LED"}</span>
-        </button>
-      </div>
+        </Button>
+      </Group>
 
-      <div className="topbar-right">
-        <button
+      <Group className="topbar-right" gap="xs" wrap="nowrap">
+        <Button
           id="btn-auto-arrange"
-          type="button"
-          className="btn"
+          variant="default"
           onClick={onAutoArrange}
           title="Smartly arrange sets across your Kallax cubbies and top shelves"
+          aria-label="Auto-arrange sets"
+          leftSection={<Sparkles size={14} />}
         >
-          <Sparkles size={14} />
           <span className="hide-sm">Auto-Arrange</span>
-        </button>
-        <button
-          id="btn-import-json"
-          type="button"
-          className="btn btn-icon"
-          onClick={onImportJson}
-          title="Import plan JSON"
-          aria-label="Import plan JSON"
+        </Button>
+        <ActionIcon
+          id="btn-open-catalog"
+          className="mobile-only"
+          onClick={onOpenCatalog}
+          title="Open catalog"
+          aria-label="Open catalog"
         >
-          <Upload size={14} />
-        </button>
-        <button
-          id="btn-export-json"
-          type="button"
-          className="btn btn-icon"
-          onClick={onExportJson}
-          title="Export plan JSON"
-          aria-label="Export plan JSON"
+          <Box size={15} />
+        </ActionIcon>
+        <ActionIcon
+          id="btn-open-inspector"
+          className="mobile-only"
+          onClick={onOpenInspector}
+          title="Open inspector"
+          aria-label="Open inspector"
         >
-          <Download size={14} />
-        </button>
-        <button
+          <Gauge size={15} />
+        </ActionIcon>
+        <Menu position="bottom-end" shadow="md" width={190}>
+          <Menu.Target>
+            <ActionIcon id="btn-plan-menu" title="Plan file" aria-label="Plan file menu">
+              <MoreVertical size={15} />
+            </ActionIcon>
+          </Menu.Target>
+          <Menu.Dropdown>
+            <Menu.Item
+              id="btn-import-json"
+              leftSection={<Upload size={14} />}
+              onClick={onImportJson}
+            >
+              Import plan JSON
+            </Menu.Item>
+            <Menu.Item
+              id="btn-export-json"
+              leftSection={<Download size={14} />}
+              onClick={onExportJson}
+            >
+              Export plan JSON
+            </Menu.Item>
+          </Menu.Dropdown>
+        </Menu>
+        <Button
           id="btn-shopping-list"
-          type="button"
-          className="btn btn-primary"
+          color="dark"
           onClick={onOpenShopping}
+          leftSection={<ShoppingBag size={14} />}
         >
-          <ShoppingBag size={14} />
-          <span>Shopping List</span>
-        </button>
-      </div>
+          Shopping List
+        </Button>
+      </Group>
     </header>
   );
 }

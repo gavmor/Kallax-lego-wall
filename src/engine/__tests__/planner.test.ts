@@ -2,8 +2,17 @@ import { describe, expect, it } from "vitest";
 import { computeSpanCm, getUnitDimensions } from "../../data/kallax.ts";
 import { PRESEEDED_LEGO_SETS } from "../../data/legoCatalog.ts";
 import { PRESET_LAYOUTS } from "../../data/presets.ts";
+import type { KallaxUnitInstance, PlacedSet, WallConfig } from "../../types/planner.ts";
 import { autoArrangeSets } from "../autoLayout.ts";
-import { evaluateSetInCubby, evaluateSetOnTop } from "../fit.ts";
+import {
+  evaluateSetInCubby,
+  evaluateSetOnTop,
+  findNearestNonOverlappingX,
+  findOpenXForNewUnit,
+  remapUnitAfterRotation,
+  trySmartRotateUnit,
+  unitsOverlap,
+} from "../fit.ts";
 import { scoreWallLayout } from "../scoring.ts";
 import { buildShoppingList, parseLegoCsv } from "../shoppingList.ts";
 
@@ -62,6 +71,129 @@ describe("Fit engine", () => {
     const centerUnit = PRESET_LAYOUTS[0].state.units[1];
     const res = evaluateSetOnTop(falcon, centerUnit, wall, 31);
     expect(res.severity).toBe("overhang");
+  });
+});
+
+describe("Non-overlapping placement & collision-aware smart rotation", () => {
+  const baseWall: WallConfig = {
+    widthCm: 300,
+    heightCm: 245,
+    baseboardHeightCm: 8,
+    paintId: "plaster",
+    ledWarmth: "warm",
+    showDimensions: true,
+    showCenterGuide: false,
+    nightPreview: false,
+  };
+
+  const makeUnit = (
+    id: string,
+    modelId: KallaxUnitInstance["modelId"],
+    xCm: number,
+    overrides: Partial<KallaxUnitInstance> = {},
+  ): KallaxUnitInstance => ({
+    id,
+    modelId,
+    finishId: "white",
+    rotated: false,
+    mountMode: "floor",
+    xCm,
+    yCm: 8,
+    cubbies: {},
+    ...overrides,
+  });
+
+  it("allows 0 cm touching adjacency and clamps overlapping drags flush beside neighbors", () => {
+    const fixed = makeUnit("u1", "2x4", 100); // spans 100..176.8
+    const fixedW = getUnitDimensions(fixed).widthCm;
+
+    // Exact flush touching on the right edge (0 cm gap) is valid and not blocked
+    const flushRight = findNearestNonOverlappingX(
+      makeUnit("u2", "2x4", 100 + fixedW),
+      [fixed],
+      300,
+    );
+    expect(flushRight).not.toBeNull();
+    expect(flushRight!.wasBlocked).toBe(false);
+    expect(flushRight!.xCm).toBeCloseTo(100 + fixedW, 1);
+
+    // Dragging right on top of `fixed` gets clamped flush with zero overlap
+    const overlapping = findNearestNonOverlappingX(makeUnit("u2", "2x4", 120), [fixed], 300);
+    expect(overlapping).not.toBeNull();
+    expect(overlapping!.wasBlocked).toBe(true);
+    expect(unitsOverlap(fixed, makeUnit("u2", "2x4", overlapping!.xCm))).toBe(false);
+  });
+
+  it("places newly added units without overlapping existing units and expands wall only when full", () => {
+    const u1 = makeUnit("u1", "4x4", 10); // 10..156.6
+    const u2 = makeUnit("u2", "4x4", 160); // 160..306.6 on 310 cm wall
+    const spot = findOpenXForNewUnit(makeUnit("u3", "2x4", 0), [u1, u2], 310);
+    const placed = makeUnit("u3", "2x4", spot.xCm);
+    expect(unitsOverlap(placed, u1)).toBe(false);
+    expect(unitsOverlap(placed, u2)).toBe(false);
+    expect(spot.requiredWallWidthCm).toBeGreaterThan(310);
+  });
+
+  it("auto-nudges a rotating unit to avoid overlap and reports clear fit reason when blocked", () => {
+    const left = makeUnit("u1", "2x4", 0); // 0..76.8
+    const right = makeUnit("u2", "2x4", 80); // 80..156.8
+
+    // Rotating `left` horizontal (146.6 cm wide) beside `right` on a 320 cm wall nudges cleanly past `right`
+    const roomyWall = { ...baseWall, widthCm: 320 };
+    const res = trySmartRotateUnit(left, [left, right], roomyWall);
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.nudged).toBe(true);
+      const rotatedLeft = { ...left, rotated: true, xCm: res.xCm, yCm: res.yCm };
+      expect(unitsOverlap(rotatedLeft, right)).toBe(false);
+    }
+
+    // On a tight 180 cm wall with `right` at x=80, rotating `left` (needs 146.6 cm) cannot fit
+    const tightWall = { ...baseWall, widthCm: 180 };
+    const blocked = trySmartRotateUnit(left, [left, right], tightWall);
+    expect(blocked.ok).toBe(false);
+    if (!blocked.ok) {
+      expect(blocked.reason).toContain("needs 147 cm wide");
+    }
+  });
+
+  it("remaps cubby inserts and placed sets losslessly across vertical <-> horizontal rotation", () => {
+    const unit = makeUnit("u1", "2x4", 20, {
+      cubbies: {
+        "3-1": { insert: "drawers", ledOn: false },
+        "0-0": { insert: "glass-door", ledOn: true },
+      },
+    });
+    const placedSets: PlacedSet[] = [
+      {
+        setId: "bonsai-10281",
+        target: { kind: "cubby", unitId: "u1", row: 2, col: 1, tier: "full" },
+      },
+      { setId: "titanic-10294", target: { kind: "top", unitId: "u1", offsetXCm: 60 } },
+    ];
+
+    const rotatedOnce = remapUnitAfterRotation(unit, placedSets, () => 25);
+    expect(rotatedOnce.cubbies["1-3"]).toEqual({ insert: "drawers", ledOn: false });
+    expect(rotatedOnce.cubbies["0-0"]).toEqual({ insert: "glass-door", ledOn: true });
+    expect(rotatedOnce.placedSets[0].target).toEqual({
+      kind: "cubby",
+      unitId: "u1",
+      row: 1,
+      col: 2,
+      tier: "full",
+    });
+
+    // Round-tripping back to vertical restores exact original cubby and set indices
+    const horizUnit: KallaxUnitInstance = { ...unit, rotated: true, cubbies: rotatedOnce.cubbies };
+    const rotatedBack = remapUnitAfterRotation(horizUnit, rotatedOnce.placedSets, () => 25);
+    expect(rotatedBack.cubbies["3-1"]).toEqual({ insert: "drawers", ledOn: false });
+    expect(rotatedBack.placedSets[0].target).toEqual({
+      kind: "cubby",
+      unitId: "u1",
+      row: 2,
+      col: 1,
+      tier: "full",
+    });
   });
 });
 
