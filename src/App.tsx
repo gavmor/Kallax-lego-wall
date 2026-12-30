@@ -1,5 +1,5 @@
 import { Button, Drawer, Group, Modal, Text } from "@mantine/core";
-import { useMediaQuery } from "@mantine/hooks";
+import { useHotkeys, useMediaQuery } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { produce, type Draft } from "immer";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -290,51 +290,35 @@ export function App() {
     [state.customSets, commit, notifyWithUndo],
   );
 
-  // Keyboard shortcuts
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const inInput =
-        target?.tagName === "INPUT" ||
-        target?.tagName === "TEXTAREA" ||
-        target?.tagName === "SELECT";
-      if (inInput) return;
-
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
-        e.preventDefault();
-        if (e.shiftKey) handleRedo();
-        else handleUndo();
-      } else if (e.key === "Escape") {
+  // Keyboard shortcuts. useHotkeys ignores form fields/contentEditable by
+  // default; modifiers match exactly (alt+mod+z no longer undoes).
+  const handleRotateKey = (e: KeyboardEvent) => {
+    if (selection.kind === "unit" || selection.kind === "cubby") {
+      e.preventDefault();
+      handleRotateUnit(selection.unitId);
+    }
+  };
+  const handleDeleteKey = () => {
+    if (selection.kind === "set") handleRemovePlacedSet(selection.setId);
+    else if (selection.kind === "unit") requestDeleteUnit(selection.unitId);
+  };
+  useHotkeys([
+    ["mod+z", handleUndo],
+    ["mod+shift+z", handleRedo],
+    [
+      "escape",
+      () => {
         setSelection({ kind: "none" });
         setShowShoppingModal(false);
         setCustomSetModalMode(null);
         setPendingDeleteUnitId(null);
-      } else if (
-        !e.metaKey &&
-        !e.ctrlKey &&
-        !e.altKey &&
-        e.key.toLowerCase() === "r" &&
-        (selection.kind === "unit" || selection.kind === "cubby")
-      ) {
-        e.preventDefault();
-        handleRotateUnit(selection.unitId);
-      } else if (e.key === "Delete" || e.key === "Backspace") {
-        if (selection.kind === "set") {
-          handleRemovePlacedSet(selection.setId);
-        } else if (selection.kind === "unit") {
-          requestDeleteUnit(selection.unitId);
-        }
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [
-    selection,
-    handleUndo,
-    handleRedo,
-    handleRotateUnit,
-    handleRemovePlacedSet,
-    requestDeleteUnit,
+      },
+      { preventDefault: false },
+    ],
+    ["r", handleRotateKey, { preventDefault: false }],
+    ["shift+r", handleRotateKey, { preventDefault: false }],
+    ["delete", handleDeleteKey, { preventDefault: false }],
+    ["backspace", handleDeleteKey, { preventDefault: false }],
   ]);
 
   const handleSelectPreset = (presetId: string) => {
