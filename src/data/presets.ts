@@ -12,62 +12,38 @@ import type {
 } from "../types/planner.ts";
 import { CUBBY_INSERTS } from "./kallax.ts";
 
-export const WALL_PAINTS: Record<WallPaintId, WallPaintSpec> = {
-  plaster: {
-    id: "plaster",
-    name: "Warm Plaster",
-    surface: "#f3eee6",
-    surfaceNight: "#1f1d1b",
-    baseboard: "#e2dcd2",
-    floor: "#d8c8b4",
-    textMuted: "#74685a",
-  },
-  gallery: {
-    id: "gallery",
-    name: "Gallery White",
-    surface: "#f7f7f5",
-    surfaceNight: "#1b1d20",
-    baseboard: "#e5e5e1",
-    floor: "#dcd0be",
-    textMuted: "#686c70",
-  },
-  sage: {
-    id: "sage",
-    name: "Muted Sage",
-    surface: "#dfe6de",
-    surfaceNight: "#1b231e",
-    baseboard: "#cdd4cb",
-    floor: "#d2c2ad",
-    textMuted: "#5a685b",
-  },
-  sand: {
-    id: "sand",
-    name: "Soft Sand",
-    surface: "#ebe1d0",
-    surfaceNight: "#231f19",
-    baseboard: "#dcd0bc",
-    floor: "#cbb598",
-    textMuted: "#73634f",
-  },
-  terracotta: {
-    id: "terracotta",
-    name: "Terracotta Mist",
-    surface: "#ead8ce",
-    surfaceNight: "#251c19",
-    baseboard: "#dcc8bc",
-    floor: "#c9b39d",
-    textMuted: "#7b5e50",
-  },
-  slate: {
-    id: "slate",
-    name: "Soft Slate",
-    surface: "#d9e0e5",
-    surfaceNight: "#171c22",
-    baseboard: "#c7d0d6",
-    floor: "#cabca9",
-    textMuted: "#53606c",
-  },
-};
+/**
+ * Wall paints as tuple rows: [id, name, surface, surfaceNight,
+ * baseboard, floor, textMuted]. The fromEntries cast gives up the
+ * compile-time every-id-present guarantee (row ids are still checked
+ * against the WallPaintId union).
+ */
+type PaintRow = [
+  id: WallPaintId,
+  name: string,
+  surface: string,
+  surfaceNight: string,
+  baseboard: string,
+  floor: string,
+  textMuted: string,
+];
+
+// oxfmt-ignore
+const PAINT_ROWS: PaintRow[] = [
+  ["plaster", "Warm Plaster", "#f3eee6", "#1f1d1b", "#e2dcd2", "#d8c8b4", "#74685a"],
+  ["gallery", "Gallery White", "#f7f7f5", "#1b1d20", "#e5e5e1", "#dcd0be", "#686c70"],
+  ["sage", "Muted Sage", "#dfe6de", "#1b231e", "#cdd4cb", "#d2c2ad", "#5a685b"],
+  ["sand", "Soft Sand", "#ebe1d0", "#231f19", "#dcd0bc", "#cbb598", "#73634f"],
+  ["terracotta", "Terracotta Mist", "#ead8ce", "#251c19", "#dcc8bc", "#c9b39d", "#7b5e50"],
+  ["slate", "Soft Slate", "#d9e0e5", "#171c22", "#c7d0d6", "#cabca9", "#53606c"],
+];
+
+export const WALL_PAINTS = Object.fromEntries(
+  PAINT_ROWS.map(([id, name, surface, surfaceNight, baseboard, floor, textMuted]) => [
+    id,
+    { id, name, surface, surfaceNight, baseboard, floor, textMuted } satisfies WallPaintSpec,
+  ]),
+) as Record<WallPaintId, WallPaintSpec>;
 
 export const WALL_PAINT_LIST: WallPaintSpec[] = Object.values(WALL_PAINTS);
 
