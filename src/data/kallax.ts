@@ -22,127 +22,98 @@ export const KALLAX_CONSTANTS = {
   BREATHING_MARGIN_CM: 2.0,
 } as const;
 
+/**
+ * Model specs: only the fields that vary by model are authored.
+ * Grid size parses from the id ("2x4" = 2 cols x 4 rows upright);
+ * name, article hint, and rotatability derive from it, and the load
+ * limits are the same 13 kg/cubby and 25 kg top for every model.
+ * canWallMount stays authored: more than one rule fits the eight
+ * models, so no inferred rule is encoded here.
+ */
+type ModelInput = Pick<
+  KallaxModelSpec,
+  "id" | "canUseUnderframe" | "canWallMount" | "priceEstimateUsd" | "weightKg" | "recommendedNotes"
+>;
+
+function model(input: ModelInput): KallaxModelSpec {
+  const [cols, rows] = input.id.split("x").map(Number);
+  return {
+    ...input,
+    name: `KALLAX ${cols}×${rows}`,
+    articleHint: `${Math.round(computeSpanCm(cols))} × ${Math.round(computeSpanCm(rows))} cm`,
+    cols,
+    rows,
+    canRotate: cols !== rows,
+    maxLoadPerCubbyKg: 13,
+    maxTopLoadKg: 25,
+  };
+}
+
 export const KALLAX_MODELS: Record<KallaxModelId, KallaxModelSpec> = {
-  "1x3": {
+  "1x3": model({
     id: "1x3",
-    name: "KALLAX 1×3",
-    articleHint: "42 × 112 cm",
-    cols: 1,
-    rows: 3,
-    canRotate: true,
     canUseUnderframe: false,
     canWallMount: true,
     priceEstimateUsd: 49.99,
     weightKg: 14,
-    maxLoadPerCubbyKg: 13,
-    maxTopLoadKg: 25,
     recommendedNotes: "Great as a slim flanking column or floating wall shelf.",
-  },
-  "1x4": {
+  }),
+  "1x4": model({
     id: "1x4",
-    name: "KALLAX 1×4",
-    articleHint: "42 × 147 cm",
-    cols: 1,
-    rows: 4,
-    canRotate: true,
     canUseUnderframe: true,
     canWallMount: true,
     priceEstimateUsd: 59.99,
     weightKg: 18,
-    maxLoadPerCubbyKg: 13,
-    maxTopLoadKg: 25,
     recommendedNotes: "Horizontal credenza base for long sets like Titanic or Concorde.",
-  },
-  "2x2": {
+  }),
+  "2x2": model({
     id: "2x2",
-    name: "KALLAX 2×2",
-    articleHint: "77 × 77 cm",
-    cols: 2,
-    rows: 2,
-    canRotate: false,
     canUseUnderframe: true,
     canWallMount: true,
     priceEstimateUsd: 49.99,
     weightKg: 16,
-    maxLoadPerCubbyKg: 13,
-    maxTopLoadKg: 25,
     recommendedNotes: "Compact anchor unit; easy to pair with 2×4s or wall-mount.",
-  },
-  "2x3": {
+  }),
+  "2x3": model({
     id: "2x3",
-    name: "KALLAX 2×3",
-    articleHint: "77 × 112 cm",
-    cols: 2,
-    rows: 3,
-    canRotate: true,
     canUseUnderframe: true,
     canWallMount: true,
     priceEstimateUsd: 69.99,
     weightKg: 22,
-    maxLoadPerCubbyKg: 13,
-    maxTopLoadKg: 25,
     recommendedNotes: "Ideal waist-high display counter for tall UCS sets on top.",
-  },
-  "2x4": {
+  }),
+  "2x4": model({
     id: "2x4",
-    name: "KALLAX 2×4",
-    articleHint: "77 × 147 cm",
-    cols: 2,
-    rows: 4,
-    canRotate: true,
     canUseUnderframe: true,
     canWallMount: false,
     priceEstimateUsd: 79.99,
     weightKg: 30,
-    maxLoadPerCubbyKg: 13,
-    maxTopLoadKg: 25,
     recommendedNotes: "The gold-standard Lego display unit—versatile vertical or horizontal.",
-  },
-  "3x4": {
+  }),
+  "3x4": model({
     id: "3x4",
-    name: "KALLAX 3×4",
-    articleHint: "112 × 147 cm",
-    cols: 3,
-    rows: 4,
-    canRotate: true,
     canUseUnderframe: true,
     canWallMount: false,
     priceEstimateUsd: 119.99,
     weightKg: 38,
-    maxLoadPerCubbyKg: 13,
-    maxTopLoadKg: 25,
     recommendedNotes: "Generous mid-scale centerpiece with balanced odd-column symmetry.",
-  },
-  "4x4": {
+  }),
+  "4x4": model({
     id: "4x4",
-    name: "KALLAX 4×4",
-    articleHint: "147 × 147 cm",
-    cols: 4,
-    rows: 4,
-    canRotate: false,
     canUseUnderframe: true,
     canWallMount: false,
     priceEstimateUsd: 159.99,
     weightKg: 48,
-    maxLoadPerCubbyKg: 13,
-    maxTopLoadKg: 25,
     recommendedNotes: "Statement gallery block; anchor top rail into two wall studs.",
-  },
-  "5x5": {
+  }),
+  "5x5": model({
     id: "5x5",
-    name: "KALLAX 5×5",
-    articleHint: "182 × 182 cm",
-    cols: 5,
-    rows: 5,
-    canRotate: false,
     canUseUnderframe: false,
     canWallMount: false,
     priceEstimateUsd: 249.99,
     weightKg: 66,
-    maxLoadPerCubbyKg: 13,
-    maxTopLoadKg: 25,
     recommendedNotes: "Massive 25-cubby collector wall; check ceiling clearance for top sets.",
-  },
+  }),
 };
 
 export const KALLAX_MODEL_LIST: KallaxModelSpec[] = [
@@ -156,52 +127,61 @@ export const KALLAX_MODEL_LIST: KallaxModelSpec[] = [
   KALLAX_MODELS["5x5"],
 ];
 
+/**
+ * Finish specs: shortName is the capitalized id except for the two
+ * finishes whose short name is not a form of the id (Black, Sage).
+ */
+type FinishInput = Omit<KallaxFinishSpec, "shortName"> & { shortName?: string };
+
+function finish(input: FinishInput): KallaxFinishSpec {
+  return {
+    ...input,
+    shortName: input.shortName ?? input.id[0].toUpperCase() + input.id.slice(1),
+  };
+}
+
 export const KALLAX_FINISHES: Record<KallaxFinishId, KallaxFinishSpec> = {
-  white: {
+  white: finish({
     id: "white",
     name: "Matte White",
-    shortName: "White",
     frameColor: "#f7f5f1",
     frameEdge: "#ded8cf",
     innerColor: "#f0ece5",
     backShadow: "rgba(40, 34, 28, 0.08)",
-    grainOpacity: 0.0,
+    grainOpacity: 0,
     textColor: "#2c2925",
-  },
-  oak: {
+  }),
+  oak: finish({
     id: "oak",
     name: "White Stained Oak Effect",
-    shortName: "Oak",
     frameColor: "#cbb08c",
     frameEdge: "#9d805c",
     innerColor: "#bfa27c",
     backShadow: "rgba(56, 40, 22, 0.14)",
     grainOpacity: 0.18,
     textColor: "#2e2419",
-  },
-  birch: {
+  }),
+  birch: finish({
     id: "birch",
     name: "Light Birch Effect",
-    shortName: "Birch",
     frameColor: "#e1cfb4",
     frameEdge: "#baa282",
     innerColor: "#d6c2a5",
     backShadow: "rgba(62, 48, 30, 0.12)",
     grainOpacity: 0.12,
     textColor: "#332a20",
-  },
-  walnut: {
+  }),
+  walnut: finish({
     id: "walnut",
     name: "Walnut Effect",
-    shortName: "Walnut",
     frameColor: "#6e513b",
     frameEdge: "#4a3525",
     innerColor: "#5e4431",
     backShadow: "rgba(24, 16, 10, 0.24)",
     grainOpacity: 0.22,
     textColor: "#f5efe6",
-  },
-  "black-brown": {
+  }),
+  "black-brown": finish({
     id: "black-brown",
     name: "Black-Brown",
     shortName: "Black",
@@ -211,8 +191,8 @@ export const KALLAX_FINISHES: Record<KallaxFinishId, KallaxFinishSpec> = {
     backShadow: "rgba(10, 9, 8, 0.35)",
     grainOpacity: 0.08,
     textColor: "#f3efe8",
-  },
-  "grey-green": {
+  }),
+  "grey-green": finish({
     id: "grey-green",
     name: "Dark Grey-Green",
     shortName: "Sage",
@@ -222,26 +202,50 @@ export const KALLAX_FINISHES: Record<KallaxFinishId, KallaxFinishSpec> = {
     backShadow: "rgba(20, 26, 22, 0.24)",
     grainOpacity: 0.04,
     textColor: "#f1f4f0",
-  },
+  }),
 };
 
 export const KALLAX_FINISH_LIST: KallaxFinishSpec[] = Object.values(KALLAX_FINISHES);
 
+/**
+ * Insert specs: the three behavior booleans are exact functions of the
+ * insert id (storage inserts don't display; only the glass shelf
+ * splits; glass door and the two storage inserts keep dust out), and
+ * dimension reductions default to zero.
+ */
+type InsertInput = Omit<
+  CubbyInsertSpec,
+  | "allowsDisplay"
+  | "splitsHorizontally"
+  | "dustProtected"
+  | "widthReductionCm"
+  | "heightReductionCm"
+  | "depthReductionCm"
+> &
+  Partial<Pick<CubbyInsertSpec, "widthReductionCm" | "heightReductionCm" | "depthReductionCm">>;
+
+function insert(input: InsertInput): CubbyInsertSpec {
+  return {
+    widthReductionCm: 0,
+    heightReductionCm: 0,
+    depthReductionCm: 0,
+    ...input,
+    allowsDisplay: input.id !== "drawers" && input.id !== "cabinet-door",
+    splitsHorizontally: input.id === "glass-shelf",
+    dustProtected:
+      input.id === "glass-door" || input.id === "drawers" || input.id === "cabinet-door",
+  };
+}
+
 export const CUBBY_INSERTS: Record<CubbyInsertType, CubbyInsertSpec> = {
-  open: {
+  open: insert({
     id: "open",
     name: "Open Cubby",
     shortName: "Open",
     description: "Full 33.5 × 33.5 × 39 cm clearance for larger modulars and dioramas.",
     priceEstimateUsd: 0,
-    widthReductionCm: 0,
-    heightReductionCm: 0,
-    depthReductionCm: 0,
-    allowsDisplay: true,
-    splitsHorizontally: false,
-    dustProtected: false,
-  },
-  "glass-door": {
+  }),
+  "glass-door": insert({
     id: "glass-door",
     name: "Glass Door Insert",
     shortName: "Glass",
@@ -249,12 +253,9 @@ export const CUBBY_INSERTS: Record<CubbyInsertType, CubbyInsertSpec> = {
     priceEstimateUsd: 25,
     widthReductionCm: 1.7,
     heightReductionCm: 1.7,
-    depthReductionCm: 2.0,
-    allowsDisplay: true,
-    splitsHorizontally: false,
-    dustProtected: true,
-  },
-  "glass-shelf": {
+    depthReductionCm: 2,
+  }),
+  "glass-shelf": insert({
     id: "glass-shelf",
     name: "Glass Shelf Divider",
     shortName: "2-Tier",
@@ -263,49 +264,31 @@ export const CUBBY_INSERTS: Record<CubbyInsertType, CubbyInsertSpec> = {
     widthReductionCm: 0.5,
     heightReductionCm: 0.6,
     depthReductionCm: 0.5,
-    allowsDisplay: true,
-    splitsHorizontally: true,
-    dustProtected: false,
-  },
-  riser: {
+  }),
+  riser: insert({
     id: "riser",
     name: "Acrylic Stepped Riser",
     shortName: "Riser",
     description: "Adds tiered height for minifigures, BrickHeadz, and small vignettes.",
     priceEstimateUsd: 14,
     widthReductionCm: 0.5,
-    heightReductionCm: 7.0,
+    heightReductionCm: 7,
     depthReductionCm: 0.5,
-    allowsDisplay: true,
-    splitsHorizontally: false,
-    dustProtected: false,
-  },
-  drawers: {
+  }),
+  drawers: insert({
     id: "drawers",
     name: "Insert with 2 Drawers",
     shortName: "Drawers",
     description: "Hides spare bricks, instruction manuals, and sorting trays cleanly.",
     priceEstimateUsd: 25,
-    widthReductionCm: 0,
-    heightReductionCm: 0,
-    depthReductionCm: 0,
-    allowsDisplay: false,
-    splitsHorizontally: false,
-    dustProtected: true,
-  },
-  "cabinet-door": {
+  }),
+  "cabinet-door": insert({
     id: "cabinet-door",
     name: "Insert with Door",
     shortName: "Door",
     description: "Closed cabinet front for boxes and visual breathing room.",
     priceEstimateUsd: 20,
-    widthReductionCm: 0,
-    heightReductionCm: 0,
-    depthReductionCm: 0,
-    allowsDisplay: false,
-    splitsHorizontally: false,
-    dustProtected: true,
-  },
+  }),
 };
 
 export const CUBBY_INSERT_LIST: CubbyInsertSpec[] = Object.values(CUBBY_INSERTS);
