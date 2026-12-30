@@ -42,7 +42,7 @@ import {
   getUnitGrid,
 } from "../data/kallax.ts";
 import { findSetById } from "../data/legoCatalog.ts";
-import { evaluatePlacedSet, getCubbyAvailableDims } from "../engine/fit.ts";
+import { FIT_BADGE_COLORS, evaluatePlacedSet, getCubbyAvailableDims } from "../engine/fit.ts";
 import { scoreWallLayout } from "../engine/scoring.ts";
 import { formatDims, formatLength, formatSignedMargin } from "../engine/units.ts";
 import type {
@@ -130,14 +130,6 @@ function InspectorShell({
   );
 }
 
-const FIT_COLORS: Record<string, string> = {
-  perfect: "green",
-  tight: "yellow",
-  overhang: "orange",
-  blocked: "red",
-  "too-large": "red",
-};
-
 export function RightInspector({
   state,
   measurementUnit,
@@ -187,7 +179,7 @@ export function RightInspector({
           </Paper>
 
           <Alert
-            color={FIT_COLORS[fit.severity]}
+            color={FIT_BADGE_COLORS[fit.severity]}
             variant="light"
             icon={
               fit.severity === "perfect" ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />
@@ -480,7 +472,7 @@ export function RightInspector({
                         {set.name}
                       </Text>
                     </Group>
-                    <Badge size="xs" color={FIT_COLORS[fit.severity]}>
+                    <Badge size="xs" color={FIT_BADGE_COLORS[fit.severity]}>
                       {fit.label}
                     </Badge>
                   </UnstyledButton>

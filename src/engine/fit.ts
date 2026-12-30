@@ -10,6 +10,7 @@ import {
 } from "../data/kallax.ts";
 import type {
   CubbyInsertType,
+  FitSeverity,
   DimensionsCm,
   FitResult,
   KallaxUnitInstance,
@@ -17,6 +18,15 @@ import type {
   PlacedSet,
   WallConfig,
 } from "../types/planner.ts";
+
+/** Mantine badge color per fit severity, shared by catalog, inspector, shopping. */
+export const FIT_BADGE_COLORS: Record<FitSeverity, string> = {
+  perfect: "green",
+  tight: "yellow",
+  overhang: "orange",
+  blocked: "red",
+  "too-large": "red",
+};
 
 export function getEffectiveSetDims(
   set: LegoSet,
