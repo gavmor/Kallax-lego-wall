@@ -1384,7 +1384,7 @@ export function WallCanvas({
         </div>
       </div>
 
-      {/* Contextual Floating Action Bar (S3 + S2 Done deselect) */}
+      {/* Contextual floating action bar for the current selection */}
       {(() => {
         if (selection.kind === "none") return null;
 
