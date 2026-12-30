@@ -479,6 +479,10 @@ export function App() {
     });
   };
 
+  /** Offset that centers a set on a unit top; negative when the set is wider. */
+  const centeredTopOffset = (unit: KallaxUnitInstance, set: LegoSet) =>
+    Number(((getUnitDimensions(unit).widthCm - set.dims.width) / 2).toFixed(1));
+
   /** Clicking an unplaced set in the left tray finds the cleanest open cubby or top shelf */
   const handleQuickPlaceSet = (setId: string) => {
     const set = findSetById(setId, state.customSets);
@@ -491,8 +495,7 @@ export function App() {
       const widest = [...state.units].sort(
         (a, b) => getUnitDimensions(b).widthCm - getUnitDimensions(a).widthCm,
       )[0];
-      const dims = getUnitDimensions(widest);
-      const offsetXCm = Number(((dims.widthCm - set.dims.width) / 2).toFixed(1));
+      const offsetXCm = centeredTopOffset(widest, set);
       handlePlaceSet(setId, { kind: "top", unitId: widest.id, offsetXCm });
       setSelection({ kind: "set", setId });
       notify(`Placed ${set.name} on top of ${KALLAX_MODELS[widest.modelId].name}`);
@@ -526,11 +529,10 @@ export function App() {
 
     // Fallback to top of widest unit
     const widest = state.units[0];
-    const dims = getUnitDimensions(widest);
     handlePlaceSet(setId, {
       kind: "top",
       unitId: widest.id,
-      offsetXCm: Number(((dims.widthCm - set.dims.width) / 2).toFixed(1)),
+      offsetXCm: centeredTopOffset(widest, set),
     });
     setSelection({ kind: "set", setId });
     notify(`All cubbies full — placed ${set.name} on top`);
@@ -559,11 +561,10 @@ export function App() {
     if (!placed || !set) return;
     const unit = state.units.find((u) => u.id === placed.target.unitId) ?? state.units[0];
     if (!unit) return;
-    const dims = getUnitDimensions(unit);
     handlePlaceSet(setId, {
       kind: "top",
       unitId: unit.id,
-      offsetXCm: Number(Math.max(0, (dims.widthCm - set.dims.width) / 2).toFixed(1)),
+      offsetXCm: centeredTopOffset(unit, set),
     });
     notify(`Moved ${set.name} to top shelf`);
   };
