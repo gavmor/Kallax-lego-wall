@@ -65,7 +65,6 @@ interface RightInspectorProps {
     unitId: string,
     patch: Partial<{
       finishId: KallaxFinishId;
-      rotated: boolean;
       mountMode: MountMode;
       xCm: number;
       yCm: number;
@@ -345,7 +344,7 @@ export function RightInspector({
     if (unit) {
       const cubby = getCubbyState(unit, selection.row, selection.col);
       const spec = CUBBY_INSERTS[cubby.insert];
-      const availFull = getCubbyAvailableDims(cubby.insert, "full");
+      const availFull = getCubbyAvailableDims(cubby.insert);
       const setsHere = state.placedSets.filter(
         (p) =>
           p.target.kind === "cubby" &&

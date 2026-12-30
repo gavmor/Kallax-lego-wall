@@ -23,7 +23,6 @@ export interface ShoppingLineItem {
   name: string;
   detail: string;
   quantity: number;
-  unitPriceUsd: number;
   totalPriceUsd: number;
 }
 
@@ -34,13 +33,11 @@ export interface PlacementRow {
   location: string;
   fitLabel: string;
   severity: FitSeverity;
-  notes: string;
 }
 
 export interface ShoppingListSummary {
   items: ShoppingLineItem[];
   totalEstimateUsd: number;
-  totalLedCubbies: number;
   anchorBracketsNeeded: number;
   placements: PlacementRow[];
 }
@@ -94,7 +91,6 @@ export function buildShoppingList(state: PlannerState): ShoppingListSummary {
       name: `${model.name} (${finish.shortName})`,
       detail: `${model.articleHint} · ${finish.name}`,
       quantity: qty,
-      unitPriceUsd: model.priceEstimateUsd,
       totalPriceUsd: Number((model.priceEstimateUsd * qty).toFixed(2)),
     });
   }
@@ -107,7 +103,6 @@ export function buildShoppingList(state: PlannerState): ShoppingListSummary {
       name: spec.name,
       detail: spec.description,
       quantity: qty,
-      unitPriceUsd: spec.priceEstimateUsd,
       totalPriceUsd: Number((spec.priceEstimateUsd * qty).toFixed(2)),
     });
   }
@@ -119,7 +114,6 @@ export function buildShoppingList(state: PlannerState): ShoppingListSummary {
       name: "KALLAX Metal Underframe",
       detail: "Raises unit +18 cm off floor for a lighter credenza silhouette",
       quantity: underframeCount,
-      unitPriceUsd: 35,
       totalPriceUsd: underframeCount * 35,
     });
   }
@@ -134,7 +128,6 @@ export function buildShoppingList(state: PlannerState): ShoppingListSummary {
         totalLedCubbies === 1 ? "cubby" : "cubbies"
       } with diffuser channels`,
       quantity: kits,
-      unitPriceUsd: 32,
       totalPriceUsd: kits * 32,
     });
   }
@@ -146,7 +139,6 @@ export function buildShoppingList(state: PlannerState): ShoppingListSummary {
       name: "Anti-Tip Wall Anchors / Screws",
       detail: "IKEA includes L-brackets; match screws to wood studs or heavy drywall toggles",
       quantity: anchorBracketsNeeded,
-      unitPriceUsd: 0,
       totalPriceUsd: 0,
     });
   }
@@ -179,7 +171,6 @@ export function buildShoppingList(state: PlannerState): ShoppingListSummary {
         location,
         fitLabel: fit.label,
         severity: fit.severity,
-        notes: fit.detail,
       };
     })
     .filter((row): row is PlacementRow => row !== null);
@@ -187,7 +178,6 @@ export function buildShoppingList(state: PlannerState): ShoppingListSummary {
   return {
     items,
     totalEstimateUsd,
-    totalLedCubbies,
     anchorBracketsNeeded,
     placements,
   };
@@ -295,7 +285,6 @@ export function parseLegoCsv(csvText: string): LegoSet[] {
         wIdx < 0
           ? "Estimated size from CSV piece count—edit dimensions if exact fit matters."
           : "Imported from CSV.",
-      isCustom: true,
     });
   }
 

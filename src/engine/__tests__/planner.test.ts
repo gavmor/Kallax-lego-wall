@@ -40,14 +40,14 @@ describe("Fit engine", () => {
 
   it("detects clean fit for Bonsai Tree inside open cubby", () => {
     const bonsai = PRESEEDED_LEGO_SETS.find((s) => s.id === "bonsai-10281")!;
-    const res = evaluateSetInCubby(bonsai, unit, 0, 1, "full");
+    const res = evaluateSetInCubby(bonsai, unit, 0, 1);
     expect(res.severity).toBe("perfect");
     expect(res.fits).toBe(true);
   });
 
   it("detects too-large for Titanic inside cubby", () => {
     const titanic = PRESEEDED_LEGO_SETS.find((s) => s.id === "titanic-10294")!;
-    const res = evaluateSetInCubby(titanic, unit, 0, 1, "full");
+    const res = evaluateSetInCubby(titanic, unit, 0, 1);
     expect(res.severity).toBe("too-large");
     expect(res.fits).toBe(false);
   });
@@ -55,14 +55,14 @@ describe("Fit engine", () => {
   it("detects glass-shelf half-tier height limit", () => {
     const boutique = PRESEEDED_LEGO_SETS.find((s) => s.id === "boutique-hotel-10297")!;
     // u-left row 1 col 0 is glass-shelf
-    const res = evaluateSetInCubby(boutique, unit, 1, 0, "top");
+    const res = evaluateSetInCubby(boutique, unit, 1, 0);
     expect(res.severity).toBe("too-large");
   });
 
   it("marks drawers cubby as blocked", () => {
     const r2d2 = PRESEEDED_LEGO_SETS.find((s) => s.id === "r2d2-75379")!;
     // u-left row 3 col 0 is drawers
-    const res = evaluateSetInCubby(r2d2, unit, 3, 0, "full");
+    const res = evaluateSetInCubby(r2d2, unit, 3, 0);
     expect(res.severity).toBe("blocked");
   });
 

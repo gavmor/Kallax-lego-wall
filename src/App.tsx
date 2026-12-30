@@ -48,19 +48,19 @@ function cloneState(s: PlannerState): PlannerState {
   return JSON.parse(JSON.stringify(s)) as PlannerState;
 }
 
+function isPlannerState(value: unknown): value is PlannerState {
+  const parsed = value as PlannerState | null;
+  return Boolean(
+    parsed && parsed.wall && Array.isArray(parsed.units) && Array.isArray(parsed.placedSets),
+  );
+}
+
 function loadInitialState(): PlannerState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as PlannerState;
-      if (
-        parsed &&
-        parsed.wall &&
-        Array.isArray(parsed.units) &&
-        Array.isArray(parsed.placedSets)
-      ) {
-        return parsed;
-      }
+      const parsed: unknown = JSON.parse(raw);
+      if (isPlannerState(parsed)) return parsed;
     }
   } catch {
     // Ignore storage errors and fall back to default preset
@@ -348,6 +348,23 @@ export function App() {
     });
   };
 
+  // Shared tail of add/duplicate: find a non-overlapping slot (widening
+  // the wall if needed), commit, and select the new unit.
+  const insertUnit = (unit: KallaxUnitInstance, preferredXCm?: number) => {
+    const { xCm, requiredWallWidthCm } = findOpenXForNewUnit(
+      unit,
+      state.units,
+      state.wall.widthCm,
+      preferredXCm,
+    );
+    commit((draft) => {
+      draft.wall.widthCm = Math.max(draft.wall.widthCm, requiredWallWidthCm);
+      draft.units.push({ ...unit, xCm });
+      draft.activePresetId = null;
+    });
+    setSelection({ kind: "unit", unitId: unit.id });
+  };
+
   const handleAddUnit = (modelId: KallaxModelId, options?: { rotated?: boolean }) => {
     const model = KALLAX_MODELS[modelId];
     const rotated = Boolean(options?.rotated && model.canRotate);
@@ -363,19 +380,7 @@ export function App() {
       cubbies: {},
     };
 
-    const { xCm, requiredWallWidthCm } = findOpenXForNewUnit(
-      draft,
-      state.units,
-      state.wall.widthCm,
-    );
-    const unit: KallaxUnitInstance = { ...draft, xCm };
-
-    commit((draft) => {
-      draft.wall.widthCm = Math.max(draft.wall.widthCm, requiredWallWidthCm);
-      draft.units.push(unit);
-      draft.activePresetId = null;
-    });
-    setSelection({ kind: "unit", unitId: newId });
+    insertUnit(draft);
     notify(`Added ${model.name}${rotated ? " (horizontal)" : ""}`);
   };
 
@@ -399,16 +404,11 @@ export function App() {
     unitId: string,
     patch: Partial<{
       finishId: KallaxFinishId;
-      rotated: boolean;
       mountMode: MountMode;
       xCm: number;
       yCm: number;
     }>,
   ) => {
-    if (patch.rotated !== undefined) {
-      handleRotateUnit(unitId);
-      return;
-    }
     commit((draft) => {
       const current = draft.units.find((u) => u.id === unitId);
       if (current) {
@@ -433,19 +433,7 @@ export function App() {
       ...JSON.parse(JSON.stringify(src)),
       id: newId,
     };
-    const { xCm, requiredWallWidthCm } = findOpenXForNewUnit(
-      draft,
-      state.units,
-      state.wall.widthCm,
-      src.xCm + dims.widthCm + 2,
-    );
-    const clone: KallaxUnitInstance = { ...draft, xCm };
-    commit((draft) => {
-      draft.wall.widthCm = Math.max(draft.wall.widthCm, requiredWallWidthCm);
-      draft.units.push(clone);
-      draft.activePresetId = null;
-    });
-    setSelection({ kind: "unit", unitId: newId });
+    insertUnit(draft, src.xCm + dims.widthCm + 2);
     notify(`Duplicated ${KALLAX_MODELS[src.modelId].name}`);
   };
 
@@ -524,7 +512,7 @@ export function App() {
             : ["full"];
           for (const tier of tiers) {
             if (isCubbySlotOccupied(state.placedSets, unit.id, r, c, tier)) continue;
-            const fit = evaluateSetInCubby(set, unit, r, c, tier);
+            const fit = evaluateSetInCubby(set, unit, r, c);
             if (fit.fits) {
               handlePlaceSet(setId, { kind: "cubby", unitId: unit.id, row: r, col: c, tier });
               setSelection({ kind: "set", setId });
@@ -623,13 +611,8 @@ export function App() {
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(String(reader.result)) as PlannerState;
-        if (
-          parsed &&
-          parsed.wall &&
-          Array.isArray(parsed.units) &&
-          Array.isArray(parsed.placedSets)
-        ) {
+        const parsed: unknown = JSON.parse(String(reader.result));
+        if (isPlannerState(parsed)) {
           commit(() => parsed);
           setSelection({ kind: "none" });
           notify(`Imported "${parsed.name}"`);

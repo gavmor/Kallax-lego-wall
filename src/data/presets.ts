@@ -20,7 +20,6 @@ export const WALL_PAINTS: Record<WallPaintId, WallPaintSpec> = {
     surfaceNight: "#1f1d1b",
     baseboard: "#e2dcd2",
     floor: "#d8c8b4",
-    gridLine: "rgba(92, 78, 62, 0.08)",
     textMuted: "#74685a",
   },
   gallery: {
@@ -30,7 +29,6 @@ export const WALL_PAINTS: Record<WallPaintId, WallPaintSpec> = {
     surfaceNight: "#1b1d20",
     baseboard: "#e5e5e1",
     floor: "#dcd0be",
-    gridLine: "rgba(60, 65, 70, 0.07)",
     textMuted: "#686c70",
   },
   sage: {
@@ -40,7 +38,6 @@ export const WALL_PAINTS: Record<WallPaintId, WallPaintSpec> = {
     surfaceNight: "#1b231e",
     baseboard: "#cdd4cb",
     floor: "#d2c2ad",
-    gridLine: "rgba(50, 68, 52, 0.09)",
     textMuted: "#5a685b",
   },
   sand: {
@@ -50,7 +47,6 @@ export const WALL_PAINTS: Record<WallPaintId, WallPaintSpec> = {
     surfaceNight: "#231f19",
     baseboard: "#dcd0bc",
     floor: "#cbb598",
-    gridLine: "rgba(98, 78, 54, 0.09)",
     textMuted: "#73634f",
   },
   terracotta: {
@@ -60,7 +56,6 @@ export const WALL_PAINTS: Record<WallPaintId, WallPaintSpec> = {
     surfaceNight: "#251c19",
     baseboard: "#dcc8bc",
     floor: "#c9b39d",
-    gridLine: "rgba(108, 66, 48, 0.09)",
     textMuted: "#7b5e50",
   },
   slate: {
@@ -70,7 +65,6 @@ export const WALL_PAINTS: Record<WallPaintId, WallPaintSpec> = {
     surfaceNight: "#171c22",
     baseboard: "#c7d0d6",
     floor: "#cabca9",
-    gridLine: "rgba(44, 60, 74, 0.09)",
     textMuted: "#53606c",
   },
 };
@@ -135,8 +129,6 @@ function top(setId: string, unitId: string, offsetXCm: number): PlacedSet {
 function preset(input: {
   id: string;
   name: string;
-  subtitle: string;
-  description: string;
   wall: Pick<WallConfig, "widthCm" | "heightCm" | "baseboardHeightCm" | "paintId" | "ledWarmth">;
   units: KallaxUnitInstance[];
   placedSets: PlacedSet[];
@@ -144,8 +136,6 @@ function preset(input: {
   return {
     id: input.id,
     name: input.name,
-    subtitle: input.subtitle,
-    description: input.description,
     state: {
       name: input.name,
       wall: {
@@ -167,9 +157,6 @@ export const PRESET_LAYOUTS: PresetLayout[] = [
   preset({
     id: "balanced-gallery",
     name: "Balanced Gallery Wall",
-    subtitle: "Symmetrical 2×4 towers + low credenza bridge",
-    description:
-      "Two upright 2×4 Kallax towers frame a horizontal 2×4 credenza—giving Titanic a dramatic stage, framing Starry Night above the bridge, and hiding manuals below.",
     wall: {
       widthCm: 413,
       heightCm: 255,
@@ -212,9 +199,6 @@ export const PRESET_LAYOUTS: PresetLayout[] = [
   preset({
     id: "collector-statement",
     name: "Collector's Statement Wall",
-    subtitle: "4×4 gallery centerpiece with flanking 1×4 towers",
-    description:
-      "Clean architectural museum symmetry in matte white with glass doors, warm LED accents, and bold top-shelf icons like Saturn V and Concorde.",
     wall: {
       widthCm: 360,
       heightCm: 255,
@@ -251,9 +235,6 @@ export const PRESET_LAYOUTS: PresetLayout[] = [
   preset({
     id: "cozy-nook",
     name: "Cozy Living Room Nook",
-    subtitle: "Walnut 2×3 + floating 1×3 shelf above",
-    description:
-      "A smaller apartment-friendly setup using warm walnut Kallax, floating wall-mounted display space, and generous negative space.",
     wall: {
       widthCm: 250,
       heightCm: 245,

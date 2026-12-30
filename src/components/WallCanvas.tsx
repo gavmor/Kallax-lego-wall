@@ -20,7 +20,7 @@ import {
   getCubbyLocalRect,
   getCubbyState,
   getUnitDimensions,
-  getUnitFinish,
+  KALLAX_FINISHES,
   getUnitGrid,
   getUnitTopYCm,
 } from "../data/kallax.ts";
@@ -405,7 +405,7 @@ export function WallCanvas({
                   ? "top"
                   : "bottom"
                 : "full";
-              const fit = evaluateSetInCubby(set, unit, r, c, tier);
+              const fit = evaluateSetInCubby(set, unit, r, c);
               return {
                 target: { kind: "cubby", unitId: unit.id, row: r, col: c, tier },
                 severity: fit.severity,
@@ -487,7 +487,6 @@ export function WallCanvas({
 
     let x = 0;
     let y = 0;
-    let clipRect: { x: number; y: number; w: number; h: number } | null = null;
 
     if (placed.target.kind === "top") {
       x = unit.xCm + placed.target.offsetXCm;
@@ -531,8 +530,6 @@ export function WallCanvas({
           </g>
         );
       }
-
-      clipRect = { x: cubbyX - 3, y: cubbyY - 3, w: rect.width + 6, h: rect.height + 6 };
 
       if (insertSpec.splitsHorizontally) {
         const halfH = (rect.height - KALLAX_CONSTANTS.GLASS_SHELF_THICKNESS) / 2;
@@ -593,7 +590,7 @@ export function WallCanvas({
           y={y}
           width={drawW}
           height={drawH}
-          style={{ overflow: clipRect ? "visible" : "visible", pointerEvents: "none" }}
+          style={{ overflow: "visible", pointerEvents: "none" }}
         >
           <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "flex-end" }}>
             <LegoArtwork
@@ -887,7 +884,7 @@ export function WallCanvas({
             {state.units.map((unit) => {
               const dims = getUnitDimensions(unit);
               const { cols, rows } = getUnitGrid(unit);
-              const finish = getUnitFinish(unit.finishId);
+              const finish = KALLAX_FINISHES[unit.finishId];
               const model = KALLAX_MODELS[unit.modelId];
               const topY = getUnitTopYCm(unit);
               const svgTop = yFromFloor(topY);
@@ -1391,6 +1388,33 @@ export function WallCanvas({
       {(() => {
         if (selection.kind === "none") return null;
 
+        // Shared tail of both context bars: inspector shortcut + Done.
+        const contextBarTail = (
+          <>
+            {onOpenInspector && (
+              <Tooltip label="Open inspector">
+                <ActionIcon
+                  size="sm"
+                  variant="default"
+                  aria-label="Open inspector"
+                  onClick={onOpenInspector}
+                >
+                  <SlidersHorizontal size={13} />
+                </ActionIcon>
+              </Tooltip>
+            )}
+            <Button
+              size="compact-xs"
+              variant="filled"
+              color="dark"
+              leftSection={<Check size={12} />}
+              onClick={() => onSelect({ kind: "none" })}
+            >
+              Done
+            </Button>
+          </>
+        );
+
         if (selection.kind === "set") {
           const placed = state.placedSets.find((p) => p.setId === selection.setId);
           const set = findSetById(selection.setId, state.customSets);
@@ -1445,27 +1469,7 @@ export function WallCanvas({
                 >
                   Remove set
                 </Button>
-                {onOpenInspector && (
-                  <Tooltip label="Open inspector">
-                    <ActionIcon
-                      size="sm"
-                      variant="default"
-                      aria-label="Open inspector"
-                      onClick={onOpenInspector}
-                    >
-                      <SlidersHorizontal size={13} />
-                    </ActionIcon>
-                  </Tooltip>
-                )}
-                <Button
-                  size="compact-xs"
-                  variant="filled"
-                  color="dark"
-                  leftSection={<Check size={12} />}
-                  onClick={() => onSelect({ kind: "none" })}
-                >
-                  Done
-                </Button>
+                {contextBarTail}
               </Group>
             </Paper>
           );
@@ -1546,28 +1550,7 @@ export function WallCanvas({
                 Delete unit
               </Button>
 
-              {onOpenInspector && (
-                <Tooltip label="Open inspector">
-                  <ActionIcon
-                    size="sm"
-                    variant="default"
-                    aria-label="Open inspector"
-                    onClick={onOpenInspector}
-                  >
-                    <SlidersHorizontal size={13} />
-                  </ActionIcon>
-                </Tooltip>
-              )}
-
-              <Button
-                size="compact-xs"
-                variant="filled"
-                color="dark"
-                leftSection={<Check size={12} />}
-                onClick={() => onSelect({ kind: "none" })}
-              >
-                Done
-              </Button>
+              {contextBarTail}
             </Group>
           </Paper>
         );

@@ -32,7 +32,7 @@ export const KALLAX_CONSTANTS = {
  */
 type ModelInput = Pick<
   KallaxModelSpec,
-  "id" | "canUseUnderframe" | "canWallMount" | "priceEstimateUsd" | "weightKg" | "recommendedNotes"
+  "id" | "canUseUnderframe" | "canWallMount" | "priceEstimateUsd" | "recommendedNotes"
 >;
 
 function model(input: ModelInput): KallaxModelSpec {
@@ -55,7 +55,6 @@ export const KALLAX_MODELS: Record<KallaxModelId, KallaxModelSpec> = {
     canUseUnderframe: false,
     canWallMount: true,
     priceEstimateUsd: 49.99,
-    weightKg: 14,
     recommendedNotes: "Great as a slim flanking column or floating wall shelf.",
   }),
   "1x4": model({
@@ -63,7 +62,6 @@ export const KALLAX_MODELS: Record<KallaxModelId, KallaxModelSpec> = {
     canUseUnderframe: true,
     canWallMount: true,
     priceEstimateUsd: 59.99,
-    weightKg: 18,
     recommendedNotes: "Horizontal credenza base for long sets like Titanic or Concorde.",
   }),
   "2x2": model({
@@ -71,7 +69,6 @@ export const KALLAX_MODELS: Record<KallaxModelId, KallaxModelSpec> = {
     canUseUnderframe: true,
     canWallMount: true,
     priceEstimateUsd: 49.99,
-    weightKg: 16,
     recommendedNotes: "Compact anchor unit; easy to pair with 2×4s or wall-mount.",
   }),
   "2x3": model({
@@ -79,7 +76,6 @@ export const KALLAX_MODELS: Record<KallaxModelId, KallaxModelSpec> = {
     canUseUnderframe: true,
     canWallMount: true,
     priceEstimateUsd: 69.99,
-    weightKg: 22,
     recommendedNotes: "Ideal waist-high display counter for tall UCS sets on top.",
   }),
   "2x4": model({
@@ -87,7 +83,6 @@ export const KALLAX_MODELS: Record<KallaxModelId, KallaxModelSpec> = {
     canUseUnderframe: true,
     canWallMount: false,
     priceEstimateUsd: 79.99,
-    weightKg: 30,
     recommendedNotes: "The gold-standard Lego display unit—versatile vertical or horizontal.",
   }),
   "3x4": model({
@@ -95,7 +90,6 @@ export const KALLAX_MODELS: Record<KallaxModelId, KallaxModelSpec> = {
     canUseUnderframe: true,
     canWallMount: false,
     priceEstimateUsd: 119.99,
-    weightKg: 38,
     recommendedNotes: "Generous mid-scale centerpiece with balanced odd-column symmetry.",
   }),
   "4x4": model({
@@ -103,7 +97,6 @@ export const KALLAX_MODELS: Record<KallaxModelId, KallaxModelSpec> = {
     canUseUnderframe: true,
     canWallMount: false,
     priceEstimateUsd: 159.99,
-    weightKg: 48,
     recommendedNotes: "Statement gallery block; anchor top rail into two wall studs.",
   }),
   "5x5": model({
@@ -111,7 +104,6 @@ export const KALLAX_MODELS: Record<KallaxModelId, KallaxModelSpec> = {
     canUseUnderframe: false,
     canWallMount: false,
     priceEstimateUsd: 249.99,
-    weightKg: 66,
     recommendedNotes: "Massive 25-cubby collector wall; check ceiling clearance for top sets.",
   }),
 };
@@ -149,7 +141,6 @@ export const KALLAX_FINISHES: Record<KallaxFinishId, KallaxFinishSpec> = {
     innerColor: "#f0ece5",
     backShadow: "rgba(40, 34, 28, 0.08)",
     grainOpacity: 0,
-    textColor: "#2c2925",
   }),
   oak: finish({
     id: "oak",
@@ -159,7 +150,6 @@ export const KALLAX_FINISHES: Record<KallaxFinishId, KallaxFinishSpec> = {
     innerColor: "#bfa27c",
     backShadow: "rgba(56, 40, 22, 0.14)",
     grainOpacity: 0.18,
-    textColor: "#2e2419",
   }),
   birch: finish({
     id: "birch",
@@ -169,7 +159,6 @@ export const KALLAX_FINISHES: Record<KallaxFinishId, KallaxFinishSpec> = {
     innerColor: "#d6c2a5",
     backShadow: "rgba(62, 48, 30, 0.12)",
     grainOpacity: 0.12,
-    textColor: "#332a20",
   }),
   walnut: finish({
     id: "walnut",
@@ -179,7 +168,6 @@ export const KALLAX_FINISHES: Record<KallaxFinishId, KallaxFinishSpec> = {
     innerColor: "#5e4431",
     backShadow: "rgba(24, 16, 10, 0.24)",
     grainOpacity: 0.22,
-    textColor: "#f5efe6",
   }),
   "black-brown": finish({
     id: "black-brown",
@@ -190,7 +178,6 @@ export const KALLAX_FINISHES: Record<KallaxFinishId, KallaxFinishSpec> = {
     innerColor: "#282522",
     backShadow: "rgba(10, 9, 8, 0.35)",
     grainOpacity: 0.08,
-    textColor: "#f3efe8",
   }),
   "grey-green": finish({
     id: "grey-green",
@@ -201,7 +188,6 @@ export const KALLAX_FINISHES: Record<KallaxFinishId, KallaxFinishSpec> = {
     innerColor: "#4b5750",
     backShadow: "rgba(20, 26, 22, 0.24)",
     grainOpacity: 0.04,
-    textColor: "#f1f4f0",
   }),
 };
 
@@ -330,9 +316,6 @@ export function getUnitDimensions(
   frameHeightCm: number;
   depthCm: number;
   legHeightCm: number;
-  totalHeightCm: number;
-  cols: number;
-  rows: number;
 } {
   const { cols, rows } = getUnitGrid(unit);
   const widthCm = computeSpanCm(cols);
@@ -347,9 +330,6 @@ export function getUnitDimensions(
     frameHeightCm,
     depthCm: KALLAX_CONSTANTS.CUBBY_INNER_D,
     legHeightCm,
-    totalHeightCm: frameHeightCm + legHeightCm,
-    cols,
-    rows,
   };
 }
 
@@ -357,12 +337,6 @@ export function getUnitDimensions(
 export function getUnitTopYCm(unit: KallaxUnitInstance): number {
   const dims = getUnitDimensions(unit);
   return unit.yCm + dims.frameHeightCm;
-}
-
-/** Y coordinate from floor (cm) of the bottom of the unit (legs if underframe) */
-export function getUnitBottomYCm(unit: KallaxUnitInstance): number {
-  const dims = getUnitDimensions(unit);
-  return unit.yCm - dims.legHeightCm;
 }
 
 /** Returns cubby rect relative to the top-left corner of the unit frame (cm) */
@@ -377,8 +351,4 @@ export function getCubbyLocalRect(
     width: KALLAX_CONSTANTS.CUBBY_INNER_W,
     height: KALLAX_CONSTANTS.CUBBY_INNER_H,
   };
-}
-
-export function getUnitFinish(finishId: KallaxFinishId): KallaxFinishSpec {
-  return KALLAX_FINISHES[finishId];
 }
