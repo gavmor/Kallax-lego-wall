@@ -405,7 +405,7 @@ export function WallCanvas({
                   ? "top"
                   : "bottom"
                 : "full";
-              const fit = evaluateSetInCubby(set, unit, r, c);
+              const fit = evaluateSetInCubby(set, unit, r, c, { tier });
               return {
                 target: { kind: "cubby", unitId: unit.id, row: r, col: c, tier },
                 severity: fit.severity,

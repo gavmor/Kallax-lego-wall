@@ -10,6 +10,7 @@ import {
 } from "../data/kallax.ts";
 import type {
   CubbyInsertType,
+  CubbyTier,
   FitSeverity,
   DimensionsCm,
   FitResult,
@@ -43,16 +44,46 @@ export function getEffectiveSetDims(
   return { ...base };
 }
 
-export function getCubbyAvailableDims(insert: CubbyInsertType): DimensionsCm {
+/**
+ * Available dims for a set in `tier` of a cubby with `insert`.
+ *
+ * Tier is the fit-height input, matching how rendering and occupancy
+ * already treat it: "top"/"bottom" get one half-height glass-shelf
+ * tier ((33.5 − 0.6) / 2 = 16.4 cm), "full" spans the whole cubby
+ * (33.5 cm for a glass shelf — the shelf thickness is not deducted
+ * from a set that spans both tiers; glass-door/riser height
+ * reductions still apply). Width/depth reductions are insert-only.
+ *
+ * Stale combinations (a "full" set left in a cubby that gained a
+ * glass shelf, or a "top" set in an open cubby — from an insert
+ * change before tier normalization, or an imported/saved wall)
+ * evaluate by their tier label. Omitting `tier` defaults to the
+ * tier the insert implies: a half tier for glass-shelf, else full.
+ */
+export function getCubbyAvailableDims(
+  insert: CubbyInsertType,
+  tier: CubbyTier = CUBBY_INSERTS[insert].splitsHorizontally ? "bottom" : "full",
+): DimensionsCm {
   const spec = CUBBY_INSERTS[insert];
   const width = Number((KALLAX_CONSTANTS.CUBBY_INNER_W - spec.widthReductionCm).toFixed(1));
   const depth = Number((KALLAX_CONSTANTS.CUBBY_INNER_D - spec.depthReductionCm).toFixed(1));
-  // A glass-shelf cubby evaluates at half height whichever tier the
-  // set sits in; tier is a placement slot, not a fit input.
-  const height = spec.splitsHorizontally
-    ? (KALLAX_CONSTANTS.CUBBY_INNER_H - KALLAX_CONSTANTS.GLASS_SHELF_THICKNESS) / 2
-    : KALLAX_CONSTANTS.CUBBY_INNER_H - spec.heightReductionCm;
+  const height =
+    tier === "full"
+      ? KALLAX_CONSTANTS.CUBBY_INNER_H - (spec.splitsHorizontally ? 0 : spec.heightReductionCm)
+      : (KALLAX_CONSTANTS.CUBBY_INNER_H - KALLAX_CONSTANTS.GLASS_SHELF_THICKNESS) / 2;
   return { width, depth, height: Number(height.toFixed(1)) };
+}
+
+/**
+ * Tier a placed set should carry after its cubby's insert changes, so
+ * the UI stops creating stale tier/insert combinations. "full" →
+ * "bottom" preserves the rendered position (a full set sits on the
+ * cubby floor, like a bottom-tier set); half tiers collapse to
+ * "full" when the shelf goes away.
+ */
+export function normalizeTierForInsert(tier: CubbyTier, insert: CubbyInsertType): CubbyTier {
+  if (!CUBBY_INSERTS[insert].splitsHorizontally) return "full";
+  return tier === "full" ? "bottom" : tier;
 }
 
 type FitMaker = (
@@ -88,12 +119,13 @@ export function evaluateSetInCubby(
   unit: KallaxUnitInstance,
   row: number,
   col: number,
-  options?: { sideways?: boolean; useAltOrientation?: boolean },
+  options?: { sideways?: boolean; useAltOrientation?: boolean; tier?: CubbyTier },
 ): FitResult {
   const cubby = getCubbyState(unit, row, col);
   const spec = CUBBY_INSERTS[cubby.insert];
+  const tier = options?.tier ?? (spec.splitsHorizontally ? "bottom" : "full");
   const effectiveDims = getEffectiveSetDims(set, options);
-  const availableDims = getCubbyAvailableDims(cubby.insert);
+  const availableDims = getCubbyAvailableDims(cubby.insert, tier);
 
   const clearanceW = Number((availableDims.width - effectiveDims.width).toFixed(1));
   const clearanceH = Number((availableDims.height - effectiveDims.height).toFixed(1));
@@ -123,7 +155,7 @@ export function evaluateSetInCubby(
           : `Too tall by ${Math.abs(clearanceH).toFixed(1)} cm.`;
 
     let suggestion = "Place on top of a Kallax unit instead.";
-    if (cubby.insert === "glass-shelf") {
+    if (cubby.insert === "glass-shelf" && tier !== "full") {
       suggestion = "Remove the glass shelf divider for full 33.5 cm height, or place on top.";
     } else if (cubby.insert === "riser") {
       suggestion = "Remove the acrylic riser for full 33.5 cm height.";
@@ -276,6 +308,7 @@ export function evaluatePlacedSet(
     return evaluateSetInCubby(set, unit, placed.target.row, placed.target.col, {
       sideways: placed.sideways,
       useAltOrientation: placed.useAltOrientation,
+      tier: placed.target.tier,
     });
   }
 
@@ -290,7 +323,7 @@ export function isCubbySlotOccupied(
   unitId: string,
   row: number,
   col: number,
-  tier: "full" | "bottom" | "top",
+  tier: CubbyTier,
   excludeSetId?: string,
 ): PlacedSet | undefined {
   return placedSets.find((p) => {

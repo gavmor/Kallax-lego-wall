@@ -141,14 +141,16 @@ export interface LegoSet {
   notes?: string;
 }
 
+/** Which vertical slice of a cubby a set occupies; also the fit-height input. */
+export type CubbyTier = "full" | "bottom" | "top";
+
 export type PlacedTarget =
   | {
       kind: "cubby";
       unitId: string;
       row: number;
       col: number;
-      /** Used when cubby has a glass-shelf insert */
-      tier: "full" | "bottom" | "top";
+      tier: CubbyTier;
     }
   | {
       kind: "top";

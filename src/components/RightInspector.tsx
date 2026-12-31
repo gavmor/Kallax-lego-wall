@@ -336,7 +336,11 @@ export function RightInspector({
     if (unit) {
       const cubby = getCubbyState(unit, selection.row, selection.col);
       const spec = CUBBY_INSERTS[cubby.insert];
-      const availFull = getCubbyAvailableDims(cubby.insert);
+      // Dims for the tier this insert implies (one glass-shelf tier, else full).
+      const availDims = getCubbyAvailableDims(
+        cubby.insert,
+        spec.splitsHorizontally ? "bottom" : "full",
+      );
       const setsHere = state.placedSets.filter(
         (p) =>
           p.target.kind === "cubby" &&
@@ -353,7 +357,7 @@ export function RightInspector({
           label="Cubby Inspector"
           title={`Cubby R${selection.row + 1} · C${selection.col + 1}`}
           subtitle={`${model.name} · ${
-            spec.allowsDisplay ? formatDims(availFull, measurementUnit) : "Closed storage"
+            spec.allowsDisplay ? formatDims(availDims, measurementUnit) : "Closed storage"
           }`}
           onClose={() => onSelect({ kind: "unit", unitId: unit.id })}
           closeLabel="Back to unit inspector"

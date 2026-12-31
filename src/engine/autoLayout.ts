@@ -178,7 +178,10 @@ export function autoArrangeSets(state: PlannerState, setIds: string[]): PlacedSe
       if (!unit) continue;
 
       for (const sideways of set.canTurnSideways ? [false, true] : [false]) {
-        const fit = evaluateSetInCubby(set, unit, slot.row, slot.col, { sideways });
+        const fit = evaluateSetInCubby(set, unit, slot.row, slot.col, {
+          sideways,
+          tier: slot.tier,
+        });
         if (!fit.fits || fit.severity === "too-large" || fit.severity === "blocked") continue;
 
         let score = fit.severity === "perfect" ? 50 : fit.severity === "tight" ? 34 : 18;

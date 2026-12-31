@@ -26,6 +26,7 @@ import {
   findNearestNonOverlappingX,
   findOpenXForNewUnit,
   isCubbySlotOccupied,
+  normalizeTierForInsert,
   remapUnitAfterRotation,
   trySmartRotateUnit,
 } from "./engine/fit.ts";
@@ -464,6 +465,20 @@ export function App() {
       if (current) {
         current.cubbies[cubbyKey(row, col)] = { ...getCubbyState(current, row, col), ...patch };
       }
+      // Keep placed sets' tiers consistent with the new insert so fit
+      // evaluation never sees a stale tier/insert combination from the UI.
+      if (patch.insert) {
+        for (const placed of draft.placedSets) {
+          if (
+            placed.target.kind === "cubby" &&
+            placed.target.unitId === unitId &&
+            placed.target.row === row &&
+            placed.target.col === col
+          ) {
+            placed.target.tier = normalizeTierForInsert(placed.target.tier, patch.insert);
+          }
+        }
+      }
       draft.activePresetId = null;
     });
   };
@@ -515,7 +530,7 @@ export function App() {
             : ["full"];
           for (const tier of tiers) {
             if (isCubbySlotOccupied(state.placedSets, unit.id, r, c, tier)) continue;
-            const fit = evaluateSetInCubby(set, unit, r, c);
+            const fit = evaluateSetInCubby(set, unit, r, c, { tier });
             if (fit.fits) {
               handlePlaceSet(setId, { kind: "cubby", unitId: unit.id, row: r, col: c, tier });
               setSelection({ kind: "set", setId });
